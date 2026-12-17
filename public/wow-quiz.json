@@ -1,0 +1,79 @@
+{
+  "title": "World of Warcraft Lore & Legends",
+  "description": "10 questions about Azeroth: heroes, villains, raids and classes. For the Horde! (and the Alliance)",
+  "coverImage": "https://wow.zamimg.com/images/wow/icons/large/achievement_boss_lichking.jpg",
+  "questions": [
+    {
+      "question": "Who was the Warchief of the Horde when World of Warcraft launched in 2004?",
+      "image": "https://wow.zamimg.com/images/wow/icons/large/achievement_character_orc_male.jpg",
+      "timeLimit": 20,
+      "answers": ["Garrosh Hellscream", "Thrall", "Vol'jin", "Sylvanas Windrunner"],
+      "correct": 1
+    },
+    {
+      "question": "What is the name of the Lich King's runeblade?",
+      "image": "https://wow.zamimg.com/images/wow/icons/large/achievement_boss_lichking.jpg",
+      "timeLimit": 20,
+      "answers": ["Ashbringer", "Shadowmourne", "Frostmourne", "Gorehowl"],
+      "correct": 2
+    },
+    {
+      "question": "Which expansion introduced the Death Knight as the first hero class?",
+      "image": "https://wow.zamimg.com/images/wow/icons/large/classicon_deathknight.jpg",
+      "timeLimit": 20,
+      "answers": ["The Burning Crusade", "Wrath of the Lich King", "Cataclysm", "Legion"],
+      "correct": 1
+    },
+    {
+      "question": "Ragnaros the Firelord is the final boss of which original raid?",
+      "image": "https://wow.zamimg.com/images/wow/icons/large/achievement_boss_ragnaros.jpg",
+      "timeLimit": 20,
+      "answers": ["Blackwing Lair", "Molten Core", "Onyxia's Lair", "Zul'Gurub"],
+      "correct": 1
+    },
+    {
+      "question": "\"You are not prepared!\" Who says this famous line?",
+      "image": "https://wow.zamimg.com/images/wow/icons/large/achievement_boss_illidan.jpg",
+      "timeLimit": 15,
+      "points": 2,
+      "answers": ["Arthas Menethil", "Kel'Thuzad", "Illidan Stormrage", "Deathwing"],
+      "correct": 2
+    },
+    {
+      "question": "Which of these classes can NOT wear plate armor?",
+      "image": "https://wow.zamimg.com/images/wow/icons/large/classicon_rogue.jpg",
+      "timeLimit": 20,
+      "answers": ["Paladin", "Warrior", "Rogue", "Death Knight"],
+      "correct": 2
+    },
+    {
+      "question": "Which of these races is part of the Horde?",
+      "image": "https://wow.zamimg.com/images/wow/icons/large/achievement_character_tauren_male.jpg",
+      "timeLimit": 15,
+      "answers": ["Night Elf", "Tauren", "Dwarf", "Gnome"],
+      "correct": 1
+    },
+    {
+      "question": "What does your Hearthstone do?",
+      "image": "https://wow.zamimg.com/images/wow/icons/large/inv_misc_rune_01.jpg",
+      "timeLimit": 20,
+      "answers": ["Restores your health", "Teleports you to the inn you set as home", "Summons a mount", "Opens the auction house"],
+      "correct": 1
+    },
+    {
+      "question": "Pandaren became a playable race with the Mists of Pandaria expansion.",
+      "image": "https://wow.zamimg.com/images/wow/icons/large/classicon_monk.jpg",
+      "type": "truefalse",
+      "timeLimit": 10,
+      "correct": true
+    },
+    {
+      "question": "What was the maximum character level in the original (vanilla) World of Warcraft?",
+      "image": "https://wow.zamimg.com/images/wow/icons/large/inv_misc_book_09.jpg",
+      "timeLimit": 20,
+      "points": 2,
+      "answers": ["50", "60", "70", "80"],
+      "correct": 1
+    }
+  ]
+}

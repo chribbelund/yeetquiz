@@ -149,7 +149,7 @@
       <div class="q-text">${esc(d.question)}</div>
       <div class="row" style="justify-content:center;gap:24px;width:100%">
         <div class="timer-ring" id="timer"><span id="timerNum">${d.timeLimit}</span></div>
-        ${d.image ? `<img class="q-image" src="${esc(d.image)}" alt="" referrerpolicy="no-referrer">` : ''}
+        ${d.image ? `<img class="q-image" src="${esc(d.image)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
         <div style="text-align:center"><div style="font-size:44px;font-weight:900" id="answeredNum">${d.answered || 0}</div><div class="muted" style="font-weight:800">answers</div></div>
       </div>
       ${d.multi ? '<div class="pill">More than one answer is correct</div>' : ''}

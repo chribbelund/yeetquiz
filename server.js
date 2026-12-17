@@ -201,12 +201,15 @@ io.on('connection', (socket) => {
 
 async function seed() {
   if (!(await store.isEmpty())) return;
-  try {
-    const example = require('./examples/example-quiz.json');
-    await store.create(normalizeQuiz(example));
-    console.log('Seeded example quiz');
-  } catch (e) {
-    console.warn('Could not seed example quiz:', e.message);
+  // Load every quiz in examples/ into a fresh, empty data folder.
+  const dir = path.join(__dirname, 'examples');
+  for (const f of require('fs').readdirSync(dir).filter((n) => n.endsWith('.json')).sort()) {
+    try {
+      await store.create(normalizeQuiz(require(path.join(dir, f))));
+      console.log(`Seeded example quiz ${f}`);
+    } catch (e) {
+      console.warn(`Could not seed ${f}:`, e.message);
+    }
   }
 }
 
