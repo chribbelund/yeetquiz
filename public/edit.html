@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1035">
+  <title>Edit quiz · YeetQuiz</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="sticky-bar">
+    <header class="topbar">
+      <a class="logo" href="/"><span class="mark">⚡</span><span>YeetQuiz</span></a>
+      <span class="spacer"></span>
+      <button class="btn-sm" id="exportBtn">⬇ Export</button>
+      <button class="btn-primary" id="saveBtn">Save</button>
+    </header>
+  </div>
+
+  <main class="container">
+    <div class="card" style="margin-bottom:18px">
+      <label class="field"><span>Quiz title</span><input id="title" maxlength="120" placeholder="e.g. Friday Trivia"></label>
+      <label class="field"><span>Description (optional)</span><input id="description" maxlength="500"></label>
+      <label class="field" style="margin-bottom:0"><span>Cover image link (optional)</span><input id="coverImage" type="url" placeholder="https://…"></label>
+      <img id="coverPreview" class="img-preview hidden" alt="" referrerpolicy="no-referrer">
+    </div>
+
+    <div id="questions"></div>
+
+    <div class="row" style="justify-content:center;margin-top:10px">
+      <button class="btn-primary btn-lg" id="addQ">＋ Add question</button>
+      <button class="btn-lg" id="addTF">＋ True / False</button>
+    </div>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script>
+  'use strict';
+  const params = new URLSearchParams(location.search);
+  let quizId = params.get('id');
+  let dirty = false;
+  let quiz = { title: '', description: '', coverImage: '', questions: [] };
+  const TIMES = [5, 10, 15, 20, 30, 45, 60, 90, 120, 240];
+
+  function newQuestion(tf = false) {
+    return tf
+      ? { question: '', image: '', timeLimit: 10, points: 1, answers: ['True', 'False'], correct: [0] }
+      : { question: '', image: '', timeLimit: 20, points: 1, answers: ['', '', '', ''], correct: [0] };
+  }
+
+  function preview(img, url) {
+    if (url && /^https?:\/\//i.test(url)) { img.src = url; img.classList.remove('hidden'); }
+    else img.classList.add('hidden');
+  }
+  $('#coverPreview').addEventListener('error', (e) => e.target.classList.add('hidden'));
+
+  function renderQuestions() {
+    const host = $('#questions');
+    host.innerHTML = '';
+    quiz.questions.forEach((q, qi) => {
+      const el = document.createElement('div');
+      el.className = 'card editor-q';
+      el.innerHTML = `
+        <div class="q-head">
+          <span class="q-num">${qi + 1}</span>
+          <span class="spacer"></span>
+          <button class="btn-sm" data-act="up" title="Move up" ${qi === 0 ? 'disabled' : ''}>↑</button>
+          <button class="btn-sm" data-act="down" title="Move down" ${qi === quiz.questions.length - 1 ? 'disabled' : ''}>↓</button>
+          <button class="btn-sm" data-act="dup" title="Duplicate">⧉</button>
+          <button class="btn-sm btn-danger" data-act="del" title="Delete">✕</button>
+        </div>
+        <label class="field"><span>Question</span><input data-f="question" maxlength="300" value="${esc(q.question)}" placeholder="Type your question"></label>
+        <label class="field"><span>Image link (optional)</span><input data-f="image" type="url" value="${esc(q.image)}" placeholder="https://…"></label>
+        <img class="img-preview hidden" alt="" referrerpolicy="no-referrer">
+        <div class="q-settings" style="margin:12px 0">
+          <label class="field" style="margin:0"><span>Time limit</span>
+            <select data-f="timeLimit">${TIMES.map((t) => `<option value="${t}" ${t === q.timeLimit ? 'selected' : ''}>${t} seconds</option>`).join('')}</select>
+          </label>
+          <label class="field" style="margin:0"><span>Points</span>
+            <select data-f="points">
+              <option value="1" ${q.points === 1 ? 'selected' : ''}>Standard</option>
+              <option value="2" ${q.points === 2 ? 'selected' : ''}>Double</option>
+              <option value="0" ${q.points === 0 ? 'selected' : ''}>No points</option>
+            </select>
+          </label>
+        </div>
+        <div class="ans-grid">
+          ${q.answers.map((a, ai) => `
+            <div class="ans-edit c${ai}">
+              <button class="tick ${q.correct.includes(ai) ? 'on' : ''}" data-act="tick" data-ai="${ai}" title="Mark as correct" aria-label="Mark answer ${LETTERS[ai]} correct">✓</button>
+              <input type="text" data-ai="${ai}" maxlength="120" value="${esc(a)}" placeholder="Answer ${LETTERS[ai]}${ai >= 2 ? ' (optional)' : ''}">
+              ${q.answers.length > 2 ? `<button class="x" data-act="rmans" data-ai="${ai}" title="Remove answer">✕</button>` : ''}
+            </div>`).join('')}
+        </div>
+        ${q.answers.length < 6 ? '<button class="btn-sm" data-act="addans" style="margin-top:10px">＋ Answer</button>' : ''}
+        <p style="color:var(--muted);font-size:13px;margin:8px 0 0">Tap ✓ to mark the correct answer. Mark several if more than one is accepted.</p>`;
+      const img = el.querySelector('.img-preview');
+      img.addEventListener('error', () => img.classList.add('hidden'));
+      preview(img, q.image);
+
+      el.addEventListener('input', (e) => {
+        const t = e.target;
+        dirty = true;
+        if (t.dataset.f === 'question') q.question = t.value;
+        else if (t.dataset.f === 'image') { q.image = t.value.trim(); preview(img, q.image); }
+        else if (t.dataset.ai !== undefined && t.type === 'text') q.answers[Number(t.dataset.ai)] = t.value;
+      });
+      el.addEventListener('change', (e) => {
+        const t = e.target;
+        if (t.dataset.f === 'timeLimit') q.timeLimit = Number(t.value);
+        if (t.dataset.f === 'points') q.points = Number(t.value);
+        dirty = true;
+      });
+      el.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-act]');
+        if (!b) return;
+        const act = b.dataset.act;
+        const ai = Number(b.dataset.ai);
+        const qs = quiz.questions;
+        if (act === 'up') [qs[qi - 1], qs[qi]] = [qs[qi], qs[qi - 1]];
+        if (act === 'down') [qs[qi + 1], qs[qi]] = [qs[qi], qs[qi + 1]];
+        if (act === 'dup') qs.splice(qi + 1, 0, JSON.parse(JSON.stringify(q)));
+        if (act === 'del') { if (!confirm('Delete this question?')) return; qs.splice(qi, 1); }
+        if (act === 'tick') {
+          q.correct = q.correct.includes(ai) ? q.correct.filter((x) => x !== ai) : [...q.correct, ai].sort();
+        }
+        if (act === 'addans') q.answers.push('');
+        if (act === 'rmans') {
+          q.answers.splice(ai, 1);
+          q.correct = q.correct.filter((x) => x !== ai).map((x) => (x > ai ? x - 1 : x));
+        }
+        dirty = true;
+        renderQuestions();
+      });
+      host.appendChild(el);
+    });
+  }
+
+  function fillMeta() {
+    $('#title').value = quiz.title;
+    $('#description').value = quiz.description || '';
+    $('#coverImage').value = quiz.coverImage || '';
+    preview($('#coverPreview'), quiz.coverImage);
+  }
+  ['title', 'description', 'coverImage'].forEach((f) => $(`#${f}`).addEventListener('input', (e) => {
+    quiz[f] = e.target.value;
+    dirty = true;
+    if (f === 'coverImage') preview($('#coverPreview'), e.target.value.trim());
+  }));
+
+  // Empty optional answers (C, D…) are dropped on save so a 4-slot question
+  // can be saved as a 2- or 3-answer question.
+  function payload() {
+    return {
+      title: quiz.title.trim(),
+      description: (quiz.description || '').trim(),
+      coverImage: (quiz.coverImage || '').trim(),
+      questions: quiz.questions.map((q, qi) => {
+        const keep = [];
+        q.answers.forEach((a, i) => { if (a.trim() || i < 2) keep.push(i); });
+        const correct = q.correct.filter((c) => keep.includes(c)).map((c) => keep.indexOf(c));
+        if (q.correct.some((c) => !keep.includes(c))) throw new Error(`Question ${qi + 1}: a correct answer is empty`);
+        return { question: q.question.trim(), image: q.image.trim(), timeLimit: q.timeLimit, points: q.points, answers: keep.map((i) => q.answers[i].trim()), correct };
+      }),
+    };
+  }
+
+  $('#addQ').addEventListener('click', () => { quiz.questions.push(newQuestion()); dirty = true; renderQuestions(); $('#questions').lastElementChild.querySelector('input').focus(); });
+  $('#addTF').addEventListener('click', () => { quiz.questions.push(newQuestion(true)); dirty = true; renderQuestions(); $('#questions').lastElementChild.querySelector('input').focus(); });
+
+  $('#saveBtn').addEventListener('click', async () => {
+    let body;
+    try { body = payload(); } catch (e) { return toast(e.message, true); }
+    try {
+      const saved = quizId
+        ? await api(`/api/quizzes/${quizId}`, { method: 'PUT', body })
+        : await api('/api/quizzes', { method: 'POST', body });
+      quizId = saved.id;
+      history.replaceState(null, '', `/edit?id=${saved.id}`);
+      dirty = false;
+      toast('Saved ✓');
+    } catch (e) { toast(e.message, true); }
+  });
+
+  $('#exportBtn').addEventListener('click', () => {
+    try {
+      const p = payload();
+      downloadJson(`${slug(p.title)}.json`, exportable({ ...p, questions: p.questions }));
+    } catch (e) { toast(e.message, true); }
+  });
+
+  window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  (async () => {
+    if (quizId) {
+      try {
+        quiz = await api(`/api/quizzes/${quizId}`);
+        document.title = `Edit: ${quiz.title} · YeetQuiz`;
+        // show 4 answer slots for editing convenience
+        quiz.questions.forEach((q) => { while (q.answers.length < 4 && !(q.answers.length === 2 && /^(true|false)$/i.test(q.answers[0]))) q.answers.push(''); });
+      } catch (e) { toast(e.message, true); quizId = null; }
+    } else {
+      quiz.questions.push(newQuestion());
+    }
+    fillMeta();
+    renderQuestions();
+  })();
+  </script>
+</body>
+</html>

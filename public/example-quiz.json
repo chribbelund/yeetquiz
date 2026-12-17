@@ -1,0 +1,37 @@
+{
+  "title": "World Wonders Warm-up",
+  "description": "A short example quiz. Edit it, or import your own JSON.",
+  "coverImage": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e6/Paris_Night.jpg/640px-Paris_Night.jpg",
+  "questions": [
+    {
+      "question": "In which city is the Eiffel Tower?",
+      "image": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Tour_Eiffel_Wikimedia_Commons.jpg/480px-Tour_Eiffel_Wikimedia_Commons.jpg",
+      "timeLimit": 20,
+      "answers": ["London", "Paris", "Rome", "Berlin"],
+      "correct": 1
+    },
+    {
+      "question": "The Great Wall of China is visible from the Moon with the naked eye.",
+      "type": "truefalse",
+      "timeLimit": 10,
+      "correct": "False"
+    },
+    {
+      "question": "Which of these are planets in our solar system?",
+      "timeLimit": 30,
+      "points": 2,
+      "answers": ["Mars", "Pluto", "Neptune", "The Sun"],
+      "correct": [0, 2]
+    },
+    {
+      "question": "What is the largest ocean on Earth?",
+      "timeLimit": 20,
+      "answers": [
+        { "text": "Atlantic" },
+        { "text": "Indian" },
+        { "text": "Pacific", "correct": true },
+        { "text": "Arctic" }
+      ]
+    }
+  ]
+}

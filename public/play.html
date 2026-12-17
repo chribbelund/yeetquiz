@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#1b1035">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Play · YeetQuiz</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="player-stage">
+    <div class="player-top">
+      <span id="meName">⚡ YeetQuiz</span>
+      <span id="qCounter"></span>
+      <span class="score-chip hidden" id="meScore">0</span>
+    </div>
+    <div class="player-main" id="view"></div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/common.js"></script>
+  <script>
+  'use strict';
+  const view = $('#view');
+  const params = new URLSearchParams(location.search);
+  let pin = (params.get('pin') || '').replace(/\D/g, '').slice(0, 6);
+  let me = null; // { pin, playerId, name }
+  let stopTimer = null;
+  let finished = false;
+  const socket = io({ transports: ['websocket', 'polling'], autoConnect: false });
+
+  const KEY = 'yeetquiz:player';
+  const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+
+  function setView(html, bg = '') {
+    if (stopTimer) { stopTimer(); stopTimer = null; }
+    document.body.classList.remove('player-bg-good', 'player-bg-bad');
+    if (bg) document.body.classList.add(bg);
+    view.innerHTML = html;
+  }
+  function center(html, bg) { setView(`<div class="player-center">${html}</div>`, bg); }
+  function emit(ev, data) {
+    return new Promise((resolve) => socket.emit(ev, data || {}, (res) => resolve(res || {})));
+  }
+  function setScore(score) {
+    $('#meScore').textContent = Number(score || 0).toLocaleString();
+    $('#meScore').classList.remove('hidden');
+  }
+  function buzz(ms) { try { navigator.vibrate?.(ms); } catch (_) { /* ignore */ } }
+  function ordinal(n) {
+    const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  }
+
+  // ---------- join flow ----------
+
+  function showPinForm(err) {
+    $('#qCounter').textContent = '';
+    center(`
+      <h1 class="big-title">Join a game</h1>
+      <form id="pinForm" class="card join-box" style="width:100%;max-width:380px">
+        <input id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="Game PIN" autocomplete="off" value="${esc(pin)}" aria-label="Game PIN">
+        <button class="btn-primary btn-lg" type="submit">Enter</button>
+      </form>
+      ${err ? `<p style="font-weight:800">${esc(err)}</p>` : ''}`);
+    $('#pin').focus();
+    $('#pinForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      pin = $('#pin').value.replace(/\D/g, '');
+      if (pin.length !== 6) return toast('The PIN has 6 digits', true);
+      checkPin();
+    });
+  }
+
+  async function checkPin(silent) {
+    try {
+      const g = await api(`/api/games/${pin}`);
+      history.replaceState(null, '', `/play?pin=${pin}`);
+      if (saved && saved.pin === pin) return rejoin();
+      if (!g.joinable) return showPinForm(g.state === 'podium' ? 'That game has finished.' : 'That game has already started or is locked.');
+      showNameForm(g.title);
+    } catch (e) {
+      if (saved && saved.pin === pin) localStorage.removeItem(KEY);
+      showPinForm(silent ? '' : e.message);
+    }
+  }
+
+  function showNameForm(title, err) {
+    center(`
+      <div class="pill">PIN ${esc(pin)}</div>
+      <h1 class="big-title" style="font-size:26px">${esc(title || '')}</h1>
+      <form id="nameForm" class="card join-box" style="width:100%;max-width:380px">
+        <input id="nick" maxlength="20" placeholder="Nickname" autocomplete="off" autocapitalize="words" enterkeyhint="go" aria-label="Nickname" style="letter-spacing:0;font-size:22px">
+        <button class="btn-primary btn-lg" type="submit">OK, go!</button>
+      </form>
+      ${err ? `<p style="font-weight:800">${esc(err)}</p>` : ''}
+      <a href="/play" class="muted" style="font-weight:700">Different PIN?</a>`);
+    const nick = $('#nick');
+    nick.value = (saved && saved.name) || '';
+    nick.focus();
+    $('#nameForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = nick.value.trim();
+      if (!name) return toast('Pick a nickname', true);
+      const btn = e.target.querySelector('button');
+      btn.disabled = true;
+      await ensureSocket();
+      const res = await emit('player:join', { pin, name });
+      btn.disabled = false;
+      if (!res.ok) return toast(res.error, true);
+      me = { pin, playerId: res.playerId, name: res.name };
+      localStorage.setItem(KEY, JSON.stringify(me));
+      applyState(res.state);
+    });
+  }
+
+  function ensureSocket() {
+    if (socket.connected) return Promise.resolve();
+    return new Promise((resolve) => { socket.once('connect', resolve); socket.connect(); });
+  }
+
+  async function rejoin() {
+    await ensureSocket();
+    const res = await emit('player:join', { pin, playerId: saved.playerId, name: saved.name });
+    if (res.ok) {
+      me = { pin, playerId: res.playerId, name: res.name };
+      localStorage.setItem(KEY, JSON.stringify(me));
+      applyState(res.state);
+    } else {
+      localStorage.removeItem(KEY);
+      showPinForm(res.error);
+    }
+  }
+
+  // When reconnecting mid-game, show something sensible for the current phase.
+  function applyState(s) {
+    $('#meName').textContent = me.name;
+    setScore(s.score);
+    if (s.state === 'lobby') return showWaiting();
+    if (s.state === 'question' && s.question) {
+      if (s.answered) return showLocked();
+      return showQuestion(s.question);
+    }
+    if (s.state === 'podium') return center('<h1 class="big-title">Game over</h1><p class="muted">Check the big screen for results.</p>');
+    center('<div class="spinner"></div><h2>Get ready for the next question…</h2>');
+  }
+
+  // ---------- game screens ----------
+
+  function showWaiting() {
+    $('#qCounter').textContent = '';
+    center(`
+      <div class="result-icon">🙌</div>
+      <h1 class="big-title">You're in!</h1>
+      <p class="muted" style="font-size:18px;font-weight:700">See your nickname on screen?<br>The game starts soon.</p>
+      <div class="spinner"></div>`);
+  }
+
+  function showIntro(d) {
+    $('#qCounter').textContent = `${d.index + 1} / ${d.total}`;
+    center(`
+      <div class="pill">Question ${d.index + 1}</div>
+      ${d.points === 2 ? '<div class="pill">✨ Double points</div>' : ''}
+      <h1 class="big-title" style="font-size:26px">${esc(d.question)}</h1>
+      <div class="spinner"></div>`);
+  }
+
+  function showQuestion(d) {
+    $('#qCounter').textContent = `${d.index + 1} / ${d.total}`;
+    setView(`
+      <div class="progress-bar"><div id="bar"></div></div>
+      <div class="player-q">${esc(d.question)}</div>
+      ${d.image ? `<img class="player-img" src="${esc(d.image)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+      ${d.multi ? '<div class="muted" style="text-align:center;font-weight:800">More than one answer is correct — pick one</div>' : ''}
+      <div class="tap-grid ${d.answers.length === 2 ? 'n2' : ''}">
+        ${d.answers.map((a, i) => `
+          <button class="tap c${i}" data-i="${i}">
+            <span class="letter">${LETTERS[i]}</span>
+            <span class="txt">${esc(a)}</span>
+          </button>`).join('')}
+      </div>`);
+    const bar = $('#bar');
+    const total = d.timeLimit * 1000;
+    stopTimer = countdown(d.endsAt, d.serverNow, (left) => { bar.style.transform = `scaleX(${left / total})`; });
+    $$('.tap').forEach((b) => b.addEventListener('click', async () => {
+      $$('.tap').forEach((x) => { x.disabled = true; if (x !== b) x.style.opacity = '.35'; });
+      buzz(30);
+      const res = await emit('player:answer', { choice: Number(b.dataset.i) });
+      if (!res.ok) {
+        toast(res.error, true);
+        if (res.error !== 'Already answered') return;
+      }
+      showLocked(d.answers[b.dataset.i], Number(b.dataset.i));
+    }));
+  }
+
+  function showLocked(text, i) {
+    center(`
+      ${text !== undefined ? `<div class="tap c${i}" style="min-height:0;width:100%;max-width:340px"><span class="letter">${LETTERS[i]}</span><span class="txt">${esc(text)}</span></div>` : ''}
+      <h1 class="big-title" style="font-size:30px">Answer locked in!</h1>
+      <p class="muted" style="font-weight:700">Waiting for the others…</p>
+      <div class="spinner"></div>`);
+  }
+
+  function showResult(d) {
+    setScore(d.score);
+    if (d.correct) buzz([40, 60, 40]); else buzz(200);
+    const head = d.correct
+      ? `<div class="result-icon" style="background:rgba(255,255,255,.2)">✔</div><h1 class="big-title">Correct!</h1>`
+      : `<div class="result-icon" style="background:rgba(255,255,255,.2)">✘</div><h1 class="big-title">${d.answered ? 'Incorrect' : "Time's up!"}</h1>`;
+    center(`
+      ${head}
+      ${d.correct
+        ? `<div class="score-chip" style="font-size:24px">+${d.points.toLocaleString()}</div>${d.streak >= 2 ? `<div class="pill">🔥 Answer streak ${d.streak}</div>` : ''}`
+        : `<p style="font-weight:800">Correct: ${d.correctAnswers.map(esc).join(' / ')}</p>`}
+      <p style="font-weight:800;font-size:18px">You're in ${ordinal(d.rank)} place${d.ahead ? `,<br><span class="muted">${d.ahead.gap.toLocaleString()} pts behind ${esc(d.ahead.name)}</span>` : ' 🥇'}</p>`,
+    d.correct ? 'player-bg-good' : 'player-bg-bad');
+  }
+
+  function showStanding(d) {
+    setScore(d.score);
+    center(`
+      <div class="pill">Leaderboard</div>
+      <h1 class="big-title" style="font-size:64px">${ordinal(d.rank)}</h1>
+      <p style="font-weight:800;font-size:18px">of ${d.playerCount} players · ${d.score.toLocaleString()} pts</p>
+      ${d.ahead ? `<p class="muted" style="font-weight:700">Only ${d.ahead.gap.toLocaleString()} pts behind ${esc(d.ahead.name)}. Go get them!</p>` : '<p class="muted" style="font-weight:700">You\'re in the lead! 👑</p>'}`);
+  }
+
+  function showPodium(d) {
+    setScore(d.score);
+    $('#qCounter').textContent = '';
+    const medal = d.rank === 1 ? '🥇' : d.rank === 2 ? '🥈' : d.rank === 3 ? '🥉' : '🎉';
+    center(`
+      <div class="result-icon">${medal}</div>
+      <h1 class="big-title">${d.rank <= 3 ? 'On the podium!' : 'Game over'}</h1>
+      <p style="font-weight:800;font-size:20px">You finished ${ordinal(d.rank)} of ${d.playerCount}</p>
+      <p class="muted" style="font-weight:700">${d.score.toLocaleString()} pts · ${d.correctCount} of ${d.total} correct</p>
+      <a class="btn btn-primary" href="/play">Join another game</a>`);
+    if (d.rank <= 3) confetti(80);
+    finished = true;
+    localStorage.removeItem(KEY);
+  }
+
+  socket.on('game:intro', showIntro);
+  socket.on('game:question', showQuestion);
+  socket.on('game:result', showResult);
+  socket.on('game:standing', showStanding);
+  socket.on('game:podium', showPodium);
+  socket.on('game:ended', () => {
+    localStorage.removeItem(KEY);
+    if (!finished) center('<h1 class="big-title">The host ended the game</h1><a class="btn btn-primary" href="/play">Join another game</a>');
+    me = null;
+  });
+  socket.on('player:kicked', () => {
+    localStorage.removeItem(KEY);
+    me = null;
+    center('<h1 class="big-title">You were removed from the game</h1><a class="btn btn-primary" href="/play">Join again</a>');
+  });
+  socket.on('player:replaced', () => {
+    me = null;
+    socket.disconnect();
+    center('<h1 class="big-title">You joined from another tab</h1><p class="muted">Close this one.</p>');
+  });
+
+  // Auto rejoin after the network drops (phone screen lock, wifi switch…)
+  socket.on('connect', async () => {
+    if (!me) return;
+    const res = await emit('player:join', { pin: me.pin, playerId: me.playerId, name: me.name });
+    if (res.ok) applyState(res.state);
+    else { localStorage.removeItem(KEY); me = null; showPinForm(res.error); }
+  });
+  socket.on('disconnect', () => { if (me) toast('Connection lost, reconnecting…', true); });
+
+  if (pin.length === 6) checkPin();
+  else if (saved && saved.pin) { pin = saved.pin; checkPin(true); }
+  else showPinForm();
+  </script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+services:
+  yeetquiz:
+    build: .
+    restart: unless-stopped
+    environment:
+      # Coolify: generates a domain and routes it to port 3000 of this service.
+      # Elsewhere this variable is simply ignored.
+      - SERVICE_FQDN_YEETQUIZ_3000
+      - PORT=3000
+      - DATA_DIR=/data
+      # Optional: public URL used in the join QR code, e.g. https://quiz.example.com
+      # Leave empty to use whatever address the host screen was opened on.
+      - PUBLIC_URL=${PUBLIC_URL:-}
+    # Coolify's proxy reaches the container directly, so no host port is needed.
+    # For running it yourself without Coolify, uncomment:
+    # ports:
+    #   - "3000:3000"
+    volumes:
+      - quiz-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  quiz-data:

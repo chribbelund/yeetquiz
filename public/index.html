@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1035">
+  <title>YeetQuiz</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="/"><span class="mark">⚡</span><span>YeetQuiz</span></a>
+    <span class="spacer"></span>
+    <a class="btn btn-ghost btn-sm" href="/play">Join a game</a>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <h1>Quiz night,<br>on everyone's phone.</h1>
+        <p>Pick a quiz, put it on the big screen and let players scan the QR code to join. Fastest correct answers win.</p>
+      </div>
+      <form class="card join-box" id="joinForm">
+        <h2 style="margin:0">Join a game</h2>
+        <input id="pinInput" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="Game PIN" autocomplete="off" aria-label="Game PIN">
+        <button class="btn-primary btn-lg" type="submit">Enter</button>
+      </form>
+    </section>
+
+    <div class="section-head">
+      <h2>Quizzes</h2>
+      <span class="spacer"></span>
+      <input class="search" id="search" type="search" placeholder="Search…" aria-label="Search quizzes">
+      <button id="importBtn">⬆ Import JSON</button>
+      <a class="btn btn-primary" href="/edit">＋ New quiz</a>
+    </div>
+    <div class="quiz-grid" id="quizGrid"></div>
+    <div class="empty hidden" id="empty">No quizzes yet. Create one or import a JSON file.</div>
+  </main>
+
+  <div class="modal-bg hidden" id="importModal">
+    <div class="card modal">
+      <h2>Import quiz JSON</h2>
+      <p style="color:var(--muted);margin-top:-6px">Upload a <code>.json</code> file or paste JSON below. One quiz object, or an array of quizzes.</p>
+      <div class="row" style="margin-bottom:10px">
+        <input type="file" id="importFile" accept="application/json,.json" style="flex:1;min-width:200px">
+      </div>
+      <textarea id="importText" rows="10" placeholder='{ "title": "My quiz", "questions": [ ... ] }'></textarea>
+      <details style="margin:10px 0">
+        <summary style="cursor:pointer;font-weight:800">JSON format</summary>
+<pre>{
+  "title": "My quiz",                 // required
+  "description": "Optional text",
+  "coverImage": "https://…/cover.jpg", // optional image link
+  "questions": [
+    {
+      "question": "Capital of France?", // required
+      "image": "https://…/paris.jpg",   // optional image link
+      "timeLimit": 20,                   // seconds (5-240), default 20
+      "points": 1,                       // 0 = none, 1 = standard, 2 = double
+      "answers": ["Rome", "Paris", "Oslo", "Bern"], // 2-6 answers
+      "correct": 1                       // index from 0, or [0, 2] for several
+    },
+    { "question": "The sky is blue.", "type": "truefalse", "correct": true }
+  ]
+}</pre>
+        <p style="color:var(--muted);font-size:14px">Answers can also be objects: <code>{"text": "Paris", "correct": true}</code>. <a href="/example-quiz.json" download>Download an example</a>.</p>
+      </details>
+      <div class="row">
+        <span class="spacer"></span>
+        <button class="btn-ghost" id="importCancel" style="color:var(--ink)">Cancel</button>
+        <button class="btn-primary" id="importGo">Import</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/common.js"></script>
+  <script>
+  'use strict';
+  let quizzes = [];
+
+  $('#joinForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const pin = $('#pinInput').value.replace(/\D/g, '');
+    location.href = pin ? `/play?pin=${pin}` : '/play';
+  });
+
+  function render() {
+    const term = $('#search').value.trim().toLowerCase();
+    const list = quizzes.filter((q) => !term || q.title.toLowerCase().includes(term) || (q.description || '').toLowerCase().includes(term));
+    $('#empty').classList.toggle('hidden', list.length > 0);
+    if (!quizzes.length) $('#empty').textContent = 'No quizzes yet. Create one or import a JSON file.';
+    else if (!list.length) $('#empty').textContent = 'No quizzes match your search.';
+    $('#quizGrid').innerHTML = list.map((q) => `
+      <article class="quiz-card">
+        <div class="cover">${q.coverImage ? `<img src="${esc(q.coverImage)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.nextElementSibling.hidden=false;this.remove()">` : ''}<span ${q.coverImage ? 'hidden' : ''}>${esc(q.title.slice(0, 1).toUpperCase())}</span></div>
+        <div class="body">
+          <h3>${esc(q.title)}</h3>
+          <div class="meta">${q.questionCount} question${q.questionCount === 1 ? '' : 's'}</div>
+          ${q.description ? `<p class="desc">${esc(q.description)}</p>` : ''}
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="/host?quiz=${encodeURIComponent(q.id)}">▶ Host</a>
+          <a class="btn btn-sm btn-dark" href="/edit?id=${encodeURIComponent(q.id)}" title="Edit">✎</a>
+          <button class="btn-sm" data-export="${esc(q.id)}" title="Export JSON">⬇</button>
+          <button class="btn-sm" data-delete="${esc(q.id)}" title="Delete">🗑</button>
+        </div>
+      </article>`).join('');
+  }
+
+  async function load() {
+    try {
+      quizzes = await api('/api/quizzes');
+      render();
+    } catch (e) { toast(e.message, true); }
+  }
+
+  $('#search').addEventListener('input', render);
+
+  $('#quizGrid').addEventListener('click', async (e) => {
+    const ex = e.target.closest('[data-export]');
+    const del = e.target.closest('[data-delete]');
+    if (ex) {
+      try {
+        const q = await api(`/api/quizzes/${ex.dataset.export}`);
+        downloadJson(`${slug(q.title)}.json`, exportable(q));
+      } catch (err) { toast(err.message, true); }
+    }
+    if (del) {
+      const q = quizzes.find((x) => x.id === del.dataset.delete);
+      if (!q || !confirm(`Delete "${q.title}"? This cannot be undone.`)) return;
+      try {
+        await api(`/api/quizzes/${q.id}`, { method: 'DELETE' });
+        toast('Quiz deleted');
+        load();
+      } catch (err) { toast(err.message, true); }
+    }
+  });
+
+  // ----- import -----
+  const modal = $('#importModal');
+  $('#importBtn').addEventListener('click', () => { modal.classList.remove('hidden'); });
+  $('#importCancel').addEventListener('click', () => modal.classList.add('hidden'));
+  modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.add('hidden'); });
+  $('#importFile').addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    if (f) $('#importText').value = await f.text();
+  });
+  $('#importGo').addEventListener('click', async () => {
+    let data;
+    try { data = JSON.parse($('#importText').value); } catch (_) { return toast('That is not valid JSON.', true); }
+    try {
+      const res = await api('/api/quizzes', { method: 'POST', body: data });
+      const n = Array.isArray(res) ? res.length : 1;
+      toast(`Imported ${n} quiz${n === 1 ? '' : 'zes'}`);
+      modal.classList.add('hidden');
+      $('#importText').value = '';
+      $('#importFile').value = '';
+      load();
+    } catch (err) { toast(err.message, true); }
+  });
+
+  // Drag a .json file anywhere onto the page to import it.
+  document.addEventListener('dragover', (e) => e.preventDefault());
+  document.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    const f = e.dataTransfer.files[0];
+    if (!f) return;
+    $('#importText').value = await f.text();
+    modal.classList.remove('hidden');
+  });
+
+  load();
+  </script>
+</body>
+</html>

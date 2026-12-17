@@ -1,0 +1,223 @@
+'use strict';
+
+const path = require('path');
+const http = require('http');
+const express = require('express');
+const QRCode = require('qrcode');
+const { Server } = require('socket.io');
+const { QuizStore } = require('./lib/store');
+const { normalizeQuiz, QuizError } = require('./lib/quiz');
+const { GameManager } = require('./lib/game');
+
+const PORT = Number(process.env.PORT) || 3000;
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+// Optional: force the public URL used in QR codes (otherwise the browser's origin is used).
+const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
+
+const store = new QuizStore(DATA_DIR);
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000 });
+const games = new GameManager(io);
+
+app.disable('x-powered-by');
+app.set('trust proxy', true);
+app.use(express.json({ limit: '5mb' }));
+
+// ---------- REST API ----------
+
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+app.get('/healthz', (req, res) => res.json({ ok: true, games: games.games.size }));
+
+app.get('/api/config', (req, res) => res.json({ publicUrl: PUBLIC_URL }));
+
+app.get('/api/quizzes', wrap(async (req, res) => {
+  res.json(await store.list());
+}));
+
+app.get('/api/quizzes/:id', wrap(async (req, res) => {
+  const q = await store.get(req.params.id);
+  if (!q) return res.status(404).json({ error: 'Quiz not found' });
+  res.json(q);
+}));
+
+// Create one quiz, or import several at once by posting an array
+// (or { "quizzes": [...] }).
+app.post('/api/quizzes', wrap(async (req, res) => {
+  const body = req.body;
+  const list = Array.isArray(body) ? body : Array.isArray(body && body.quizzes) ? body.quizzes : null;
+  if (list) {
+    if (!list.length) throw new QuizError('No quizzes in the array');
+    const normalized = list.map((q, i) => {
+      try { return normalizeQuiz(q); } catch (e) { e.message = `Quiz ${i + 1}: ${e.message}`; throw e; }
+    });
+    const created = [];
+    for (const q of normalized) created.push(await store.create(q));
+    return res.status(201).json(created);
+  }
+  const created = await store.create(normalizeQuiz(body));
+  res.status(201).json(created);
+}));
+
+app.put('/api/quizzes/:id', wrap(async (req, res) => {
+  const updated = await store.update(req.params.id, normalizeQuiz(req.body));
+  if (!updated) return res.status(404).json({ error: 'Quiz not found' });
+  res.json(updated);
+}));
+
+app.delete('/api/quizzes/:id', wrap(async (req, res) => {
+  const ok = await store.remove(req.params.id);
+  if (!ok) return res.status(404).json({ error: 'Quiz not found' });
+  res.status(204).end();
+}));
+
+app.get('/api/qr.svg', wrap(async (req, res) => {
+  const data = String(req.query.data || '').slice(0, 500);
+  if (!data) return res.status(400).end();
+  const svg = await QRCode.toString(data, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1b1035', light: '#ffffff' } });
+  res.type('image/svg+xml').set('Cache-Control', 'public, max-age=3600').send(svg);
+}));
+
+app.get('/api/games/:pin', (req, res) => {
+  const g = games.get(req.params.pin);
+  if (!g) return res.status(404).json({ error: 'No game with that PIN' });
+  res.json({ pin: g.pin, title: g.quiz.title, state: g.state, joinable: !g.locked && g.state === 'lobby' });
+});
+
+app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
+
+// ---------- static frontend ----------
+
+app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'], maxAge: '1h' }));
+// Short join link, handy for typing: /123456
+app.get('/:pin(\\d{6})', (req, res) => res.redirect(`/play?pin=${req.params.pin}`));
+
+app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
+  if (err instanceof QuizError || err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: err.type === 'entity.parse.failed' ? 'Invalid JSON' : err.message });
+  }
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'File too large (max 5 MB)' });
+  console.error(err);
+  res.status(500).json({ error: 'Something went wrong' });
+});
+
+// ---------- realtime ----------
+
+function ack(cb, payload) {
+  if (typeof cb === 'function') cb(payload);
+}
+
+io.on('connection', (socket) => {
+  const hostGame = () => {
+    const pin = socket.data.hostPin;
+    const g = pin && games.get(pin);
+    return g && g.hostSocket && g.hostSocket.id === socket.id ? g : null;
+  };
+
+  socket.on('host:create', async ({ quizId } = {}, cb) => {
+    try {
+      const quiz = await store.get(String(quizId || ''));
+      if (!quiz) return ack(cb, { ok: false, error: 'Quiz not found' });
+      const g = games.create(quiz);
+      g.attachHost(socket);
+      ack(cb, { ok: true, pin: g.pin, hostToken: g.hostToken, state: g.hostState() });
+    } catch (e) {
+      console.error(e);
+      ack(cb, { ok: false, error: 'Could not create game' });
+    }
+  });
+
+  socket.on('host:resume', ({ pin, hostToken } = {}, cb) => {
+    const g = games.get(pin);
+    if (!g || g.hostToken !== hostToken) return ack(cb, { ok: false, error: 'Game not found' });
+    g.attachHost(socket);
+    ack(cb, { ok: true, pin: g.pin, state: g.hostState() });
+    g.replayForHost();
+  });
+
+  socket.on('host:start', (_, cb) => {
+    const g = hostGame();
+    if (!g) return ack(cb, { ok: false, error: 'Not hosting' });
+    ack(cb, g.start());
+  });
+
+  socket.on('host:next', (_, cb) => {
+    const g = hostGame();
+    if (!g) return ack(cb, { ok: false, error: 'Not hosting' });
+    g.next();
+    ack(cb, { ok: true });
+  });
+
+  socket.on('host:kick', ({ playerId } = {}, cb) => {
+    const g = hostGame();
+    if (!g) return ack(cb, { ok: false });
+    g.kick(playerId);
+    ack(cb, { ok: true });
+  });
+
+  socket.on('host:lock', ({ locked } = {}, cb) => {
+    const g = hostGame();
+    if (!g || g.state !== 'lobby') return ack(cb, { ok: false });
+    g.locked = !!locked;
+    g.broadcastLobby();
+    ack(cb, { ok: true });
+  });
+
+  socket.on('host:end', (_, cb) => {
+    const g = hostGame();
+    if (g) g.end();
+    ack(cb, { ok: true });
+  });
+
+  socket.on('player:join', ({ pin, name, playerId } = {}, cb) => {
+    const g = games.get(pin);
+    if (!g) return ack(cb, { ok: false, error: 'No game with that PIN.' });
+    ack(cb, g.join(socket, { name, playerId }));
+  });
+
+  socket.on('player:answer', ({ choice } = {}, cb) => {
+    const ref = socket.data.player;
+    const g = ref && games.get(ref.pin);
+    if (!g) return ack(cb, { ok: false, error: 'Not in a game' });
+    ack(cb, g.answer(ref.id, choice));
+  });
+
+  socket.on('disconnect', () => {
+    const ref = socket.data.player;
+    if (ref) {
+      const g = games.get(ref.pin);
+      if (g) g.leave(socket);
+    }
+    const hp = socket.data.hostPin;
+    if (hp) {
+      const g = games.get(hp);
+      if (g) g.detachHost(socket);
+    }
+  });
+});
+
+// ---------- boot ----------
+
+async function seed() {
+  if (!(await store.isEmpty())) return;
+  try {
+    const example = require('./examples/example-quiz.json');
+    await store.create(normalizeQuiz(example));
+    console.log('Seeded example quiz');
+  } catch (e) {
+    console.warn('Could not seed example quiz:', e.message);
+  }
+}
+
+seed().finally(() => {
+  server.listen(PORT, () => console.log(`YeetQuiz listening on :${PORT} (data in ${DATA_DIR})`));
+});
+
+const shutdown = () => {
+  io.close();
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 3000).unref();
+};
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

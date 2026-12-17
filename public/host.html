@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1035">
+  <title>Host · YeetQuiz</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="stage">
+    <div class="stage-top">
+      <a class="logo" href="/" id="homeLink"><span class="mark">⚡</span><span>YeetQuiz</span></a>
+      <span class="pill hidden" id="pinPill"></span>
+      <span class="pill hidden" id="progressPill"></span>
+      <span class="spacer"></span>
+      <button class="btn-sm btn-ghost" id="fsBtn" title="Fullscreen">⛶</button>
+      <button class="btn-sm btn-ghost hidden" id="endBtn">End game</button>
+    </div>
+    <div class="stage-main" id="view"><div class="spinner"></div></div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/common.js"></script>
+  <script>
+  'use strict';
+  const view = $('#view');
+  const params = new URLSearchParams(location.search);
+  const quizId = params.get('quiz');
+  const socket = io({ transports: ['websocket', 'polling'], autoConnect: false });
+  let game = null; // { pin, hostToken }
+  let stopTimer = null;
+  let publicUrl = '';
+  const seenPlayers = new Set();
+
+  const SESSION_KEY = 'yeetquiz:host';
+
+  function setView(html) {
+    if (stopTimer) { stopTimer(); stopTimer = null; }
+    view.innerHTML = html;
+  }
+
+  function joinUrl() {
+    const base = publicUrl || location.origin;
+    return `${base}/play?pin=${game.pin}`;
+  }
+
+  function emit(ev, data) {
+    return new Promise((resolve) => socket.emit(ev, data || {}, (res) => resolve(res || {})));
+  }
+
+  // ---------- screens ----------
+
+  function showLobby(players = [], locked = false) {
+    const url = joinUrl();
+    const shortUrl = url.replace(/^https?:\/\//, '').replace(/\/play\?pin=\d+$/, '');
+    if (!$('#lobby')) {
+      setView(`
+        <div id="lobby" style="display:contents">
+          <div class="lobby-grid">
+            <div class="qr-card">
+              <img src="/api/qr.svg?data=${encodeURIComponent(url)}" alt="QR code to join the game">
+              <div style="font-weight:800;margin-top:8px">Scan to join</div>
+            </div>
+            <div class="pin-box">
+              <div class="label">Go to <b>${esc(shortUrl)}</b> and enter PIN</div>
+              <div class="pin">${game.pin.replace(/(\d{3})(\d{3})/, '$1 $2')}</div>
+              <div class="row" style="justify-content:center;margin-top:18px">
+                <button class="btn-primary btn-lg" id="startBtn" disabled>Start game</button>
+                <button class="btn-ghost" id="lockBtn"></button>
+                <button class="btn-ghost" id="copyBtn">Copy link</button>
+              </div>
+            </div>
+          </div>
+          <h2 class="big-title" style="font-size:28px" id="playerCount"></h2>
+          <div class="players" id="players"></div>
+          <p class="muted" style="font-size:14px">Click a name to remove that player.</p>
+        </div>`);
+      $('#startBtn').addEventListener('click', async () => {
+        const r = await emit('host:start');
+        if (!r.ok) toast(r.error || 'Could not start', true);
+      });
+      $('#lockBtn').addEventListener('click', () => emit('host:lock', { locked: $('#lockBtn').dataset.locked !== '1' }));
+      $('#copyBtn').addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(url); toast('Join link copied'); } catch (_) { prompt('Join link', url); }
+      });
+      $('#players').addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-id]');
+        if (chip && confirm(`Remove ${chip.textContent}?`)) emit('host:kick', { playerId: chip.dataset.id });
+      });
+    }
+    $('#playerCount').textContent = players.length ? `${players.length} player${players.length === 1 ? '' : 's'}` : 'Waiting for players…';
+    // only freshly joined players get the pop-in animation
+    $('#players').innerHTML = players.map((p) => `<span class="player-chip ${p.connected ? '' : 'off'}" ${seenPlayers.has(p.id) ? 'style="animation:none"' : ''} data-id="${esc(p.id)}">${esc(p.name)}</span>`).join('');
+    players.forEach((p) => seenPlayers.add(p.id));
+    $('#startBtn').disabled = players.length === 0;
+    $('#lockBtn').textContent = locked ? '🔒 Locked' : '🔓 Open';
+    $('#lockBtn').dataset.locked = locked ? '1' : '0';
+  }
+
+  function nextButton(label) {
+    return `<button class="btn-primary btn-lg" id="nextBtn">${label}</button>`;
+  }
+  function bindNext() {
+    const b = $('#nextBtn');
+    if (b) b.addEventListener('click', () => { b.disabled = true; emit('host:next'); });
+  }
+
+  function progress(d) {
+    $('#progressPill').textContent = `${d.index + 1} / ${d.total}`;
+    $('#progressPill').classList.remove('hidden');
+  }
+
+  function pointsLabel(p) {
+    return p === 2 ? '<span class="pill">✨ Double points</span>' : p === 0 ? '<span class="pill">No points</span>' : '';
+  }
+
+  function showIntro(d) {
+    progress(d);
+    setView(`
+      <div class="pill">Question ${d.index + 1} of ${d.total}</div>
+      ${pointsLabel(d.points)}
+      <h1 class="big-title">${esc(d.question)}</h1>
+      <div class="progress-bar" style="max-width:600px"><div id="introBar"></div></div>
+      ${nextButton('Skip')}`);
+    bindNext();
+    const bar = $('#introBar');
+    const t0 = Date.now();
+    const tick = () => {
+      if (!bar.isConnected) return;
+      const p = Math.max(0, 1 - (Date.now() - t0) / d.introMs);
+      bar.style.transform = `scaleX(${p})`;
+      if (p > 0) requestAnimationFrame(tick);
+    };
+    tick();
+  }
+
+  function answersHtml(d, reveal) {
+    return `<div class="answers">${d.answers.map((a, i) => {
+      const ok = reveal && d.correct.includes(i);
+      return `<div class="answer c${i} ${reveal && !ok ? 'dim' : ''}"><span class="letter">${LETTERS[i]}</span>${esc(a)}${ok ? '<span class="check">✔</span>' : ''}</div>`;
+    }).join('')}</div>`;
+  }
+
+  function showQuestion(d) {
+    progress(d);
+    setView(`
+      <div class="q-text">${esc(d.question)}</div>
+      <div class="row" style="justify-content:center;gap:24px;width:100%">
+        <div class="timer-ring" id="timer"><span id="timerNum">${d.timeLimit}</span></div>
+        ${d.image ? `<img class="q-image" src="${esc(d.image)}" alt="" referrerpolicy="no-referrer">` : ''}
+        <div style="text-align:center"><div style="font-size:44px;font-weight:900" id="answeredNum">${d.answered || 0}</div><div class="muted" style="font-weight:800">answers</div></div>
+      </div>
+      ${d.multi ? '<div class="pill">More than one answer is correct</div>' : ''}
+      ${answersHtml(d, false)}
+      ${nextButton('Skip')}`);
+    bindNext();
+    const ring = $('#timer');
+    const total = d.timeLimit * 1000;
+    stopTimer = countdown(d.endsAt, d.serverNow, (left) => {
+      $('#timerNum').textContent = Math.ceil(left / 1000);
+      ring.style.setProperty('--p', `${(left / total) * 100}%`);
+    });
+  }
+
+  function showReveal(d) {
+    progress(d);
+    const max = Math.max(1, ...d.counts);
+    setView(`
+      <div class="q-text">${esc(d.question)}</div>
+      <div class="chart">
+        ${d.counts.map((c, i) => `
+          <div class="bar-wrap ${d.correct.includes(i) ? '' : 'dim'}">
+            <div>${d.correct.includes(i) ? '✔ ' : ''}${c}</div>
+            <div class="bar c${i}" style="height:0%" data-h="${(c / max) * 100}"></div>
+          </div>`).join('')}
+      </div>
+      ${answersHtml(d, true)}
+      <div class="muted" style="font-weight:800">${d.answered} of ${d.playerCount} answered</div>
+      ${nextButton(d.isLast ? 'Final results 🏆' : 'Leaderboard →')}`);
+    bindNext();
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      $$('.chart .bar').forEach((b) => { b.style.height = `${Math.max(4, b.dataset.h * 0.85)}%`; });
+    }));
+  }
+
+  function showLeaderboard(d) {
+    progress(d);
+    setView(`
+      <h1 class="big-title">Leaderboard</h1>
+      <div class="board">
+        ${d.top.map((p, i) => `
+          <div class="board-row" style="animation-delay:${i * 0.08}s">
+            <span class="rank">${p.rank}</span>
+            <span class="name">${esc(p.name)} ${p.streak >= 3 ? `<span class="streak">🔥${p.streak}</span>` : ''}</span>
+            <span>${p.score.toLocaleString()}</span>
+          </div>`).join('')}
+      </div>
+      ${d.playerCount > 5 ? `<div class="muted">+ ${d.playerCount - 5} more players</div>` : ''}
+      ${nextButton('Next question →')}`);
+    bindNext();
+  }
+
+  function showPodium(d) {
+    $('#progressPill').classList.add('hidden');
+    const [a, b, c] = d.top;
+    const place = (p, n) => (p ? `
+      <div class="place p${n}">
+        <div class="who">${esc(p.name)}</div>
+        <div class="pts">${p.score.toLocaleString()} pts</div>
+        <div class="block">${n}</div>
+      </div>` : '<div class="place"></div>');
+    setView(`
+      <h1 class="big-title">🏆 Final results</h1>
+      <div class="podium">${place(b, 2)}${place(a, 1)}${place(c, 3)}</div>
+      ${d.top.length > 3 ? `<div class="board" style="max-width:560px">${d.top.slice(3).map((p) => `
+        <div class="board-row" style="font-size:18px;padding:10px 14px"><span class="rank" style="width:34px;height:34px;font-size:16px">${p.rank}</span><span class="name">${esc(p.name)}</span><span>${p.score.toLocaleString()}</span></div>`).join('')}</div>` : ''}
+      <div class="row" style="justify-content:center">
+        <a class="btn btn-primary btn-lg" href="/host?quiz=${encodeURIComponent(quizId || '')}" id="againBtn">Play again</a>
+        <a class="btn btn-lg" href="/" id="homeBtn">Back to quizzes</a>
+      </div>`);
+    setTimeout(() => confetti(), 1500);
+    $('#againBtn').addEventListener('click', () => { emit('host:end'); sessionStorage.removeItem(SESSION_KEY); });
+    $('#homeBtn').addEventListener('click', () => { emit('host:end'); sessionStorage.removeItem(SESSION_KEY); });
+    if (!quizId) $('#againBtn').classList.add('hidden');
+  }
+
+  function showError(msg) {
+    setView(`<h1 class="big-title">${esc(msg)}</h1><a class="btn btn-primary btn-lg" href="/">Back to quizzes</a>`);
+  }
+
+  // ---------- socket events ----------
+
+  socket.on('lobby:players', (d) => { if (game) { if ($('#lobby')) showLobby(d.players, d.locked); } });
+  socket.on('game:intro', showIntro);
+  socket.on('game:question', showQuestion);
+  socket.on('game:answered', (d) => { const el = $('#answeredNum'); if (el) el.textContent = d.answered; });
+  socket.on('game:reveal', showReveal);
+  socket.on('game:leaderboard', showLeaderboard);
+  socket.on('game:podium', showPodium);
+  socket.on('game:ended', () => { sessionStorage.removeItem(SESSION_KEY); });
+  socket.on('host:replaced', () => showError('This game was opened in another tab.'));
+
+  function onGame(res) {
+    $('#pinPill').textContent = `PIN ${game.pin}`;
+    $('#pinPill').classList.remove('hidden');
+    $('#endBtn').classList.remove('hidden');
+    if (res.state.state === 'lobby') showLobby(res.state.players, res.state.locked);
+  }
+
+  async function connect() {
+    // Reconnect to an existing game after a reload or network blip.
+    const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+    if (saved && (!quizId || saved.quizId === quizId)) {
+      const res = await emit('host:resume', saved);
+      if (res.ok) { game = saved; return onGame(res); }
+      sessionStorage.removeItem(SESSION_KEY);
+    }
+    if (game) return; // already hosting but resume failed -> game is gone
+    if (!quizId) return showError('No quiz selected.');
+    const res = await emit('host:create', { quizId });
+    if (!res.ok) return showError(res.error || 'Could not create game');
+    game = { pin: res.pin, hostToken: res.hostToken, quizId };
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(game));
+    onGame(res);
+  }
+
+  socket.on('connect', async () => {
+    if (game) {
+      const res = await emit('host:resume', game);
+      if (!res.ok) { sessionStorage.removeItem(SESSION_KEY); showError('This game has ended.'); }
+      else if (res.state.state === 'lobby') { $('#lobby')?.remove(); showLobby(res.state.players, res.state.locked); }
+      return;
+    }
+    connect();
+  });
+
+  $('#endBtn').addEventListener('click', async () => {
+    if (!confirm('End this game for everyone?')) return;
+    await emit('host:end');
+    sessionStorage.removeItem(SESSION_KEY);
+    location.href = '/';
+  });
+  $('#fsBtn').addEventListener('click', () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  });
+  $('#homeLink').addEventListener('click', (e) => {
+    if (game && !confirm('Leave this game? It keeps running for 15 minutes so you can come back.')) e.preventDefault();
+  });
+
+  // Load config (public URL for the QR code) before opening the socket.
+  api('/api/config').then((c) => { publicUrl = c.publicUrl || ''; }).catch(() => {}).finally(() => socket.connect());
+  </script>
+</body>
+</html>
