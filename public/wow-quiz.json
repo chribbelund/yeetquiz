@@ -1,78 +1,78 @@
 {
-  "title": "World of Warcraft Lore & Legends",
-  "description": "10 questions about Azeroth: heroes, villains, raids and classes. For the Horde! (and the Alliance)",
+  "title": "World of Warcraft: Deep Lore (Hard)",
+  "description": "10 hard questions for Azeroth veterans. Casuals need not apply.",
   "coverImage": "https://wow.zamimg.com/images/wow/icons/large/achievement_boss_lichking.jpg",
   "questions": [
     {
-      "question": "Who was the Warchief of the Horde when World of Warcraft launched in 2004?",
+      "question": "Who was Thrall's father?",
       "image": "https://wow.zamimg.com/images/wow/icons/large/achievement_character_orc_male.jpg",
-      "timeLimit": 20,
-      "answers": ["Garrosh Hellscream", "Thrall", "Vol'jin", "Sylvanas Windrunner"],
-      "correct": 1
-    },
-    {
-      "question": "What is the name of the Lich King's runeblade?",
-      "image": "https://wow.zamimg.com/images/wow/icons/large/achievement_boss_lichking.jpg",
-      "timeLimit": 20,
-      "answers": ["Ashbringer", "Shadowmourne", "Frostmourne", "Gorehowl"],
+      "timeLimit": 15,
+      "answers": ["Orgrim Doomhammer", "Grom Hellscream", "Durotan", "Kilrogg Deadeye"],
       "correct": 2
     },
     {
-      "question": "Which expansion introduced the Death Knight as the first hero class?",
-      "image": "https://wow.zamimg.com/images/wow/icons/large/classicon_deathknight.jpg",
-      "timeLimit": 20,
-      "answers": ["The Burning Crusade", "Wrath of the Lich King", "Cataclysm", "Legion"],
-      "correct": 1
-    },
-    {
-      "question": "Ragnaros the Firelord is the final boss of which original raid?",
+      "question": "Which Dark Iron dwarf leader summoned Ragnaros into Azeroth during the War of the Three Hammers?",
       "image": "https://wow.zamimg.com/images/wow/icons/large/achievement_boss_ragnaros.jpg",
       "timeLimit": 20,
-      "answers": ["Blackwing Lair", "Molten Core", "Onyxia's Lair", "Zul'Gurub"],
+      "answers": ["Magni Bronzebeard", "Thaurissan", "Moira Bronzebeard", "Muradin Bronzebeard"],
       "correct": 1
     },
     {
-      "question": "\"You are not prepared!\" Who says this famous line?",
+      "question": "Thunderfury needs two Bindings of the Windseeker. Which Molten Core bosses drop them?",
+      "image": "https://wow.zamimg.com/images/wow/icons/large/inv_sword_39.jpg",
+      "timeLimit": 20,
+      "points": 2,
+      "answers": ["Magmadar & Golemagg", "Garr & Baron Geddon", "Lucifron & Shazzrah", "Sulfuron Harbinger & Majordomo Executus"],
+      "correct": 1
+    },
+    {
+      "question": "Who was Illidan's jailer during his 10,000 years of imprisonment?",
       "image": "https://wow.zamimg.com/images/wow/icons/large/achievement_boss_illidan.jpg",
       "timeLimit": 15,
-      "points": 2,
-      "answers": ["Arthas Menethil", "Kel'Thuzad", "Illidan Stormrage", "Deathwing"],
-      "correct": 2
+      "answers": ["Tyrande Whisperwind", "Maiev Shadowsong", "Shandris Feathermoon", "Jarod Shadowsong"],
+      "correct": 1
     },
     {
-      "question": "Which of these classes can NOT wear plate armor?",
-      "image": "https://wow.zamimg.com/images/wow/icons/large/classicon_rogue.jpg",
-      "timeLimit": 20,
-      "answers": ["Paladin", "Warrior", "Rogue", "Death Knight"],
-      "correct": 2
-    },
-    {
-      "question": "Which of these races is part of the Horde?",
-      "image": "https://wow.zamimg.com/images/wow/icons/large/achievement_character_tauren_male.jpg",
+      "question": "What was the name of Arthas's horse, which later returned as his undead steed?",
+      "image": "https://wow.zamimg.com/images/wow/icons/large/achievement_boss_lichking.jpg",
       "timeLimit": 15,
-      "answers": ["Night Elf", "Tauren", "Dwarf", "Gnome"],
+      "answers": ["Invincible", "Mindless", "Arroway", "Frostbrood"],
+      "correct": 0
+    },
+    {
+      "question": "How many Old Gods were imprisoned on Azeroth by the titans?",
+      "image": "https://wow.zamimg.com/images/wow/icons/large/spell_shadow_shadowbolt.jpg",
+      "timeLimit": 15,
+      "answers": ["Three", "Four", "Five", "Seven"],
       "correct": 1
     },
     {
-      "question": "What does your Hearthstone do?",
-      "image": "https://wow.zamimg.com/images/wow/icons/large/inv_misc_rune_01.jpg",
+      "question": "Deathwing was once the Aspect of the Black Dragonflight. What was his original name?",
+      "image": "https://wow.zamimg.com/images/wow/icons/large/inv_misc_head_dragon_black.jpg",
+      "timeLimit": 15,
+      "answers": ["Neltharion", "Nekros", "Nefarian", "Malygos"],
+      "correct": 0
+    },
+    {
+      "question": "When Legion launched, which races could play a Demon Hunter? (more than one is right)",
+      "image": "https://wow.zamimg.com/images/wow/icons/large/classicon_demonhunter.jpg",
       "timeLimit": 20,
-      "answers": ["Restores your health", "Teleports you to the inn you set as home", "Summons a mount", "Opens the auction house"],
-      "correct": 1
+      "answers": ["Night Elf", "Nightborne", "Blood Elf", "Void Elf"],
+      "correct": [0, 2]
     },
     {
-      "question": "Pandaren became a playable race with the Mists of Pandaria expansion.",
+      "question": "The Pandaren starting zone is built on the back of a giant turtle. What is the turtle's name?",
       "image": "https://wow.zamimg.com/images/wow/icons/large/classicon_monk.jpg",
-      "type": "truefalse",
-      "timeLimit": 10,
-      "correct": true
+      "timeLimit": 15,
+      "points": 2,
+      "answers": ["Shen-zin Su", "Chi-Ji", "Yu'lon", "Niuzao"],
+      "correct": 0
     },
     {
-      "question": "What was the maximum character level in the original (vanilla) World of Warcraft?",
-      "image": "https://wow.zamimg.com/images/wow/icons/large/inv_misc_book_09.jpg",
-      "timeLimit": 20,
-      "points": 2,
-      "answers": ["50", "60", "70", "80"],
+      "question": "Which orc killed the demigod Cenarius during the Third War?",
+      "image": "https://wow.zamimg.com/images/wow/icons/large/classicon_warrior.jpg",
+      "timeLimit": 15,
+      "answers": ["Thrall", "Grom Hellscream", "Rexxar", "Garrosh Hellscream"],
       "correct": 1
     }
   ]

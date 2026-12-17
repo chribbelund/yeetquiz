@@ -70,7 +70,7 @@ npm install && npm start
 | `questions[].timeLimit` | Seconds, from 5 to 240. Default 20 |
 | `questions[].points` | `0` for no points, `1` for standard (default), `2` for double |
 
-You can import several quizzes at once by uploading a JSON array of quizzes. [`examples/`](examples) holds two ready-made quizzes: a general warm-up and a 10-question World of Warcraft quiz ([`wow-quiz.json`](examples/wow-quiz.json)) with an image on every question. Both are added automatically the first time the app starts with an empty data folder. On an install that already has quizzes, import them from the JSON files, which can also be downloaded from `/example-quiz.json` and `/wow-quiz.json` on your site.
+You can import several quizzes at once by uploading a JSON array of quizzes. [`examples/`](examples) holds two ready-made quizzes: a general warm-up and a hard 10-question World of Warcraft lore quiz ([`wow-quiz.json`](examples/wow-quiz.json)) with an image on every question. Both are added automatically the first time the app starts with an empty data folder. On an install that already has quizzes, import them from the JSON files, which can also be downloaded from `/example-quiz.json` and `/wow-quiz.json` on your site.
 
 ## Scoring
 
