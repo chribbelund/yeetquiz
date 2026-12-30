@@ -133,8 +133,9 @@ io.on('connection', (socket) => {
   });
 
   on('host:create', async ({ quizId }, cb) => {
+    if (typeof quizId !== 'string') return ack(cb, { ok: false, error: 'Quiz not found' });
     try {
-      const quiz = await store.get(String(quizId || ''));
+      const quiz = await store.get(quizId);
       if (!quiz) return ack(cb, { ok: false, error: 'Quiz not found' });
       const g = games.create(quiz);
       g.attachHost(socket);
