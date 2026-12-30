@@ -86,7 +86,7 @@ function quizCard(q, user) {
       </div>
       <div class="actions">
         <a class="btn btn-primary" href="/host?quiz=${encodeURIComponent(q.id)}">▶ Host</a>
-        ${q.published && !q.mine ? `<button class="btn-sm vote" data-act="vote" aria-pressed="${q.voted}" aria-label="Upvote ${esc(q.title)}, ${plural(q.votes, 'upvote')}">▲ ${q.votes}</button>` : ''}
+        ${q.published && !q.mine ? `<button class="btn-sm upvote" data-act="vote" aria-pressed="${q.voted}" aria-label="Upvote ${esc(q.title)}, ${plural(q.votes, 'upvote')}">▲ ${q.votes}</button>` : ''}
         ${quizMenu(q, user)}
       </div>
     </article>`;
@@ -148,7 +148,7 @@ function quizGrid(grid, changed) {
     },
     async vote(q) {
       Object.assign(q, await api(`/api/quizzes/${q.id}/vote`, { method: q.voted ? 'DELETE' : 'PUT' }));
-      const b = grid.querySelector(`[data-id="${q.id}"] .vote`);
+      const b = grid.querySelector(`[data-id="${q.id}"] .upvote`);
       b.setAttribute('aria-pressed', q.voted);
       b.textContent = `▲ ${q.votes}`;
       return '';
