@@ -60,6 +60,15 @@
     return new Promise((resolve) => socket.emit(ev, data || {}, (res) => resolve(res || {})));
   }
 
+  // An open dialog blocks the page and can cost us the connection. The command
+  // then arrives on a new one before we have resumed, so resume and repeat it.
+  async function command(ev, data) {
+    const res = await emit(ev, data);
+    if (res.error !== 'Not hosting' || !game) return res;
+    await emit('host:resume', { ...game, tab });
+    return emit(ev, data);
+  }
+
   // ---------- screens ----------
 
   function showLobby(players = [], locked = false) {
@@ -98,14 +107,16 @@
       });
       $('#players').addEventListener('click', (e) => {
         const chip = e.target.closest('[data-id]');
-        if (chip && confirm(`Remove ${chip.textContent}?`)) emit('host:kick', { playerId: chip.dataset.id });
+        if (chip && confirm(`Remove ${chip.textContent}?`)) command('host:kick', { playerId: chip.dataset.id });
       });
     }
-    $('#playerCount').textContent = players.length ? `${players.length} player${players.length === 1 ? '' : 's'}` : 'Waiting for players…';
+    const here = players.filter((p) => p.connected).length;
+    const away = players.length - here;
+    $('#playerCount').textContent = players.length ? `${plural(here, 'player')}${away ? ` · ${away} away` : ''}` : 'Waiting for players…';
     // only freshly joined players get the pop-in animation
     $('#players').innerHTML = players.map((p) => `<span class="player-chip ${p.connected ? '' : 'off'}" ${seenPlayers.has(p.id) ? 'style="animation:none"' : ''} data-id="${esc(p.id)}">${esc(p.name)}</span>`).join('');
     players.forEach((p) => seenPlayers.add(p.id));
-    $('#startBtn').disabled = players.length < minPlayers;
+    $('#startBtn').disabled = here < minPlayers;
     $('#lockBtn').textContent = locked ? '🔒 Locked' : '🔓 Open';
     $('#lockBtn').dataset.locked = locked ? '1' : '0';
   }
@@ -458,7 +469,7 @@
 
   $('#endBtn').addEventListener('click', async () => {
     if (!confirm('End this game for everyone?')) return;
-    await emit('host:end');
+    await command('host:end');
     forget(game?.pin);
     location.href = '/';
   });

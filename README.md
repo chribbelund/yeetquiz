@@ -6,7 +6,7 @@ A self-hosted live quiz game. The host puts the quiz on a big screen and players
 - Quiz store: publish your quizzes, and play, upvote or copy other people's
 - Admin panel: site-wide games on the front page, users, and moderation of the store
 - Import and export quizzes as JSON, with image links per question
-- Players join by QR code or PIN, and rejoin on their own after a reload or a dropped connection
+- Players join by QR code or PIN. After a reload, a closed tab or a dropped connection they get the same seat, score and screen back, also in the lobby. Answers tapped while offline are sent on return.
 - Write & vote questions: players write, draw, fill in a blank, decode an acronym, list three things or answer in emojis, then vote for their favourite
 - Four party games: one-on-one duels, bluffing, drawing with fake titles, and "most likely to"
 - Each question goes: intro, timed answers, answer chart, leaderboard. The game ends on a podium with the full scoreboard, on the big screen and on every phone.
