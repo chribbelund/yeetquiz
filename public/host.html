@@ -30,7 +30,7 @@
   'use strict';
   const view = $('#view');
   const params = new URLSearchParams(location.search);
-  const wantedPin = params.get('pin');
+  let wantedPin = params.get('pin');
   const quizId = params.get('quiz') || hostGames.all().find((g) => g.pin === wantedPin)?.quizId;
   const socket = io({ transports: ['websocket', 'polling'], autoConnect: false });
   let game = null; // { pin, hostToken, quizId }
@@ -41,6 +41,10 @@
   const seenPlayers = new Set();
 
   const SESSION_KEY = 'yeetquiz:host';
+  // Tells the server whether it's this tab coming back or another one taking over.
+  const TAB_KEY = 'yeetquiz:host-tab';
+  const tab = sessionStorage.getItem(TAB_KEY) || Math.random().toString(36).slice(2);
+  sessionStorage.setItem(TAB_KEY, tab);
 
   function setView(html) {
     if (stopTimer) { stopTimer(); stopTimer = null; }
@@ -347,13 +351,18 @@
   socket.on('game:leaderboard', showLeaderboard);
   socket.on('game:podium', showPodium);
   socket.on('game:ended', () => forget(game?.pin));
-  socket.on('host:replaced', () => {
-    // Hang up, or this tab would take the game back on its next reconnect.
+  socket.on('host:replaced', replaced);
+
+  // Another tab hosts the game now. Let go of it completely, or this tab would
+  // take it back on its next reconnect or reload.
+  function replaced() {
     game = null;
+    sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(TAB_KEY);
     socket.disconnect();
     $('#endBtn').classList.add('hidden');
     showError('This game was opened in another tab.');
-  });
+  }
 
   function onGame(res) {
     $('#pinPill').textContent = `PIN ${game.pin}`;
@@ -374,34 +383,35 @@
     if (pin) hostGames.remove(pin);
   }
 
-  async function resume(saved, ifFree) {
-    const res = await emit('host:resume', { pin: saved.pin, hostToken: saved.hostToken, ifFree });
+  async function resume(saved, takeOver) {
+    const res = await emit('host:resume', { pin: saved.pin, hostToken: saved.hostToken, tab, takeOver });
     if (res.ok) { remember(saved); onGame(res); }
     else if (!res.busy) forget(saved.pin);
     return res;
   }
 
   async function createGame() {
-    const res = await emit('host:create', { quizId });
+    const res = await emit('host:create', { quizId, tab });
     if (!res.ok) return showError(res.error || 'Could not create game');
     remember({ pin: res.pin, hostToken: res.hostToken, quizId });
+    // a reload must look for this game, not the PIN we came here with
+    wantedPin = null;
+    history.replaceState(null, '', `/host?quiz=${encodeURIComponent(quizId)}`);
     onGame(res);
   }
 
   // Get back into a running game after a reload or a closed tab, or start one.
   async function connect() {
     const wanted = (g) => (wantedPin ? g.pin === wantedPin : !quizId || g.quizId === quizId);
-    // This tab's own game: take it back even if the old connection still lingers.
+    // This tab's own game.
     const mine = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
     if (mine && wanted(mine) && (await resume(mine)).ok) return;
     // A game started in a tab that has since been closed.
-    let busy = null;
     for (const g of wantedPin || quizId ? hostGames.all().filter(wanted) : []) {
-      const res = await resume(g, true);
-      if (res.ok) return toast('Welcome back! Your game is still running.');
-      if (res.busy) busy = busy || g;
+      const res = await resume(g);
+      if (res.ok) return toast('Welcome back! This is the game you left.');
+      if (res.busy) return showBusy(g);
     }
-    if (busy) return showBusy(busy);
     if (wantedPin) return showError('This game has ended.');
     if (!quizId) return showError('No quiz selected.');
     createGame();
@@ -416,14 +426,15 @@
         <button class="btn-primary btn-lg" id="takeBtn">Continue it here</button>
         ${quizId ? '<button class="btn-lg" id="newBtn">Start a new game</button>' : ''}
       </div>`);
-    $('#takeBtn').addEventListener('click', async () => { if (!(await resume(g)).ok) showError('This game has ended.'); });
-    $('#newBtn')?.addEventListener('click', createGame);
+    $('#takeBtn').addEventListener('click', async () => { if (!(await resume(g, true)).ok) showError('This game has ended.'); });
+    $('#newBtn')?.addEventListener('click', (e) => { e.target.disabled = true; createGame(); });
   }
 
   socket.on('connect', async () => {
     setOffline(false);
     if (!game) return connect();
-    const res = await emit('host:resume', game);
+    const res = await emit('host:resume', { ...game, tab });
+    if (res.busy) return replaced();
     if (!res.ok) { forget(game.pin); showError('This game has ended.'); }
     else if (res.state.state === 'lobby') { $('#lobby')?.remove(); showLobby(res.state.players, res.state.locked); }
   });

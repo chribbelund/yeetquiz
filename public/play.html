@@ -65,6 +65,7 @@
   // ---------- join flow ----------
 
   function showPinForm(err) {
+    setHostAway(false);
     $('#qCounter').textContent = '';
     center(`
       <h1 class="big-title">Join a game</h1>
