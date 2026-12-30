@@ -129,9 +129,11 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('host:resume', ({ pin, hostToken } = {}, cb) => {
+  socket.on('host:resume', ({ pin, hostToken, ifFree } = {}, cb) => {
     const g = games.get(pin);
     if (!g || g.hostToken !== hostToken) return ack(cb, { ok: false, error: 'Game not found' });
+    // Another tab is hosting this game right now: let the host choose first.
+    if (ifFree && g.hostSocket && g.hostSocket.id !== socket.id) return ack(cb, { ok: false, busy: true });
     g.attachHost(socket);
     ack(cb, { ok: true, pin: g.pin, state: g.hostState() });
     g.replayForHost();
