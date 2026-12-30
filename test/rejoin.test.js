@@ -143,6 +143,8 @@ test('abandoned seats make room in a full lobby', (t) => {
   drop(game, players[7]);
   assert.equal(game.join(fakeSocket(), { name: 'New' }).ok, false);
   tick(10001);
+  assert.equal(game.join(fakeSocket(), { name: 'P1' }).ok, false); // taken, so nobody loses a seat
+  assert.ok(game.players.has(players[7].id));
   assert.equal(game.join(fakeSocket(), { name: 'New' }).ok, true);
   assert.equal(game.players.size, 300);
 });
