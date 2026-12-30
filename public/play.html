@@ -34,9 +34,14 @@
   let draft = { key: '' };
   let timeUp = false; // writing has closed, don't start another prompt
   let submitDraft = null; // hands in the draft, set while writing or drawing
-  const socket = io({ transports: ['websocket', 'polling'], autoConnect: false });
+  let dropped = false; // lost the connection since we last had our seat
+  let quietFail = false; // don't explain a failed rejoin the player didn't ask for
+  let seated = false; // the server knows this connection is us
+  let pending = null; // answer or vote the server has not confirmed yet
+  const socket = io({ transports: ['websocket', 'polling'], autoConnect: false, reconnectionDelay: 500, reconnectionDelayMax: 2000 });
 
   const KEY = 'yeetquiz:player';
+  const DRAFT_KEY = 'yeetquiz:draft';
   const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
 
   function setView(html, bg = '') {
@@ -47,8 +52,36 @@
     view.innerHTML = html;
   }
   function center(html, bg) { setView(`<div class="player-center">${html}</div>`, bg); }
-  function emit(ev, data) {
-    return new Promise((resolve) => socket.emit(ev, data || {}, (res) => resolve(res || {})));
+
+  // Sends an answer or vote. If the connection is down, or drops before the
+  // server confirms, takeSeat() sends it again as long as that turn is open.
+  function submit(ev, data, turn) {
+    return new Promise((resolve) => {
+      pending = { ev, data, turn, resolve };
+      if (seated) deliver();
+      else toast("You're offline. We'll send it when you're back.", true);
+    });
+  }
+  function deliver() {
+    const p = pending;
+    const slow = setTimeout(checkLink, 2000);
+    socket.emit(p.ev, p.data, (res) => {
+      clearTimeout(slow);
+      if (pending === p) pending = null;
+      p.resolve(res || {});
+    });
+  }
+  function stillOpen(p, s) {
+    if (s.turn !== p.turn || s.answered || s.voted) return false;
+    return s.state !== 'write' || s.screen.data.tasks.some((t) => t.id === p.data.task);
+  }
+
+  // A dead connection can look open for a while. If the server does not reply
+  // soon, drop the connection so that a new one is made right away.
+  function checkLink() {
+    if (!me || !seated) return;
+    const engine = socket.io.engine;
+    socket.timeout(3000).emit('player:join', me, (err) => { if (err && socket.io.engine === engine) engine.close(); });
   }
   function setScore(score) {
     $('#meScore').textContent = Number(score || 0).toLocaleString();
@@ -81,15 +114,14 @@
   }
 
   async function checkPin(silent) {
+    if (hasSeat()) return rejoin(silent);
     try {
       const g = await api(`/api/games/${pin}`);
       history.replaceState(null, '', `/play?pin=${pin}`);
-      if (saved && saved.pin === pin) return rejoin();
       if (!g.joinable) return showPinForm(g.state === 'podium' ? 'That game has finished.' : 'That game has already started or is locked.');
       showNameForm(g.title);
     } catch (e) {
-      if (saved && saved.pin === pin) localStorage.removeItem(KEY);
-      showPinForm(silent ? '' : e.message);
+      showPinForm(e.message);
     }
   }
 
@@ -113,12 +145,12 @@
       const btn = e.target.querySelector('button');
       btn.disabled = true;
       await ensureSocket();
-      const res = await emit('player:join', { pin, name });
-      btn.disabled = false;
-      if (!res.ok) return toast(res.error, true);
-      me = { pin, playerId: res.playerId, name: res.name };
-      localStorage.setItem(KEY, JSON.stringify(me));
-      applyState(res.state);
+      socket.timeout(8000).emit('player:join', { pin, name }, (err, res) => {
+        btn.disabled = false;
+        if (err) return toast('No reply from the server. Try again.', true);
+        if (!res.ok) return toast(res.error, true);
+        takeSeat(res);
+      });
     });
   }
 
@@ -127,17 +159,49 @@
     return new Promise((resolve) => { socket.once('connect', resolve); socket.connect(); });
   }
 
-  async function rejoin() {
-    await ensureSocket();
-    const res = await emit('player:join', { pin, playerId: saved.playerId, name: saved.name });
-    if (res.ok) {
-      me = { pin, playerId: res.playerId, name: res.name };
-      localStorage.setItem(KEY, JSON.stringify(me));
-      applyState(res.state);
-    } else {
+  function hasSeat() {
+    const seat = JSON.parse(localStorage.getItem(KEY) || 'null');
+    return !!seat && seat.pin === pin;
+  }
+
+  // Back after a reload or in a reopened tab. The saved identity is only
+  // dropped when the server says the seat is gone, never on a network error.
+  function rejoin(silent) {
+    history.replaceState(null, '', `/play?pin=${pin}`);
+    me = JSON.parse(localStorage.getItem(KEY));
+    quietFail = !!silent;
+    center('<div class="spinner"></div><h2>Getting you back in…</h2>');
+    if (socket.connected) claimSeat(); else socket.connect();
+  }
+
+  // Runs on every (re)connect.
+  function claimSeat() {
+    if (!me) return;
+    socket.emit('player:join', me, (res) => {
+      if (!me) return;
+      if (res.ok) return takeSeat(res);
       localStorage.removeItem(KEY);
-      showPinForm(res.error);
+      me = null;
+      pending = null;
+      if (!finished) showPinForm(quietFail ? '' : res.error); // else leave the final scoreboard up
+    });
+  }
+
+  function takeSeat(res) {
+    // The server may have given us a new seat, so always keep the latest ID.
+    me = { pin, playerId: res.playerId, name: res.name };
+    localStorage.setItem(KEY, JSON.stringify(me));
+    seated = true;
+    quietFail = false;
+    if (dropped) toast("You're back in!");
+    dropped = false;
+    if (pending && stillOpen(pending, res.state)) return deliver();
+    pending = null;
+    if (!draft.key) { // page was reloaded: pick up a half-written answer
+      const kept = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+      if (kept && kept.seat === me.playerId) draft = kept;
     }
+    applyState(res.state);
   }
 
   // When reconnecting mid-game, show something sensible for the current phase.
@@ -145,8 +209,9 @@
     $('#meName').textContent = me.name;
     setScore(s.score);
     if (s.state === 'lobby') return showWaiting();
+    counter(s);
     if (s.state === 'question' && s.question) {
-      if (s.answered) return CREATIVE[s.question.type] ? showSent('Answer sent!') : showLocked();
+      if (s.answered) return CREATIVE[s.question.type] ? showSent('Answer sent!') : showLocked(s.question.answers[s.choice], s.choice);
       return showQuestion(s.question);
     }
     if (s.screen) return SCREENS[s.screen.event](s.screen.data);
@@ -212,7 +277,7 @@
       if (triple && !timeUp && !mine.items.every((x) => x.trim())) return toast('Write all three', true);
       btn.disabled = true;
       const answer = drawing ? { drawing: mine.strokes } : triple ? { items: mine.items } : { text: mine.text };
-      const res = await emit('player:answer', { task: d.task, ...answer });
+      const res = await submit('player:answer', { task: d.task, ...answer }, d.turn);
       if (!btn.isConnected) return; // the game has moved on
       if (!res.ok && res.error !== 'Already answered') { btn.disabled = false; return toast(res.error, true); }
       buzz(30);
@@ -271,6 +336,7 @@
         ...task,
         label: task.label || [label, label && kind.todo].filter(Boolean).join(': '),
         task: task.id,
+        turn: d.turn,
         key: `p${d.step}:${task.id}`,
         timeLimit: d.timeLimit, endsAt: d.endsAt, serverNow: d.serverNow,
       }, () => { d.tasks.shift(); next(); });
@@ -279,6 +345,7 @@
   }
 
   function showPartyResult(d) {
+    counter(d);
     setScore(d.score);
     if (!d.title) return showWatch('Look at the big screen!');
     if (d.good) buzz([40, 60, 40]);
@@ -314,7 +381,7 @@
     $$('.vote').forEach((b) => b.addEventListener('click', async () => {
       $$('.vote').forEach((x) => { x.disabled = true; });
       buzz(30);
-      const res = await emit('player:vote', { entry: Number(b.dataset.id) });
+      const res = await submit('player:vote', { entry: Number(b.dataset.id) }, d.turn);
       if (!b.isConnected) return; // the game has moved on
       if (!res.ok && res.error !== 'Already voted') {
         $$('.vote').forEach((x) => { x.disabled = false; });
@@ -356,7 +423,8 @@
     $$('.tap').forEach((b) => b.addEventListener('click', async () => {
       $$('.tap').forEach((x) => { x.disabled = true; if (x !== b) x.style.opacity = '.35'; });
       buzz(30);
-      const res = await emit('player:answer', { choice: Number(b.dataset.i) });
+      const res = await submit('player:answer', { choice: Number(b.dataset.i) }, d.turn);
+      if (!b.isConnected) return; // the game has moved on
       if (!res.ok) {
         toast(res.error, true);
         if (res.error !== 'Already answered') return;
@@ -378,6 +446,7 @@
   }
 
   function showResult(d) {
+    counter(d);
     if (d.creative) return showVoteResult(d);
     setScore(d.score);
     if (d.correct) buzz([40, 60, 40]); else buzz(200);
@@ -394,6 +463,7 @@
   }
 
   function showStanding(d) {
+    counter(d);
     setScore(d.score);
     center(`
       <div class="pill">Leaderboard</div>
@@ -412,14 +482,15 @@
       <p style="font-weight:800;font-size:20px;margin:0">You finished ${ordinal(mine.rank)} of ${d.board.length}</p>
       <h2 style="margin:10px 0 0">Scoreboard</h2>
       ${scoreboardHtml(d, d.name)}
-      <a class="btn btn-primary" href="/play">Join another game</a>`);
+      <a class="btn btn-primary" id="againBtn" href="/play">Join another game</a>`);
+    // The seat is kept until then, so a reload shows the scoreboard again.
+    $('#againBtn').addEventListener('click', () => localStorage.removeItem(KEY));
     window.scrollTo(0, 0);
     if (mine.rank <= 3 && !finished) confetti(80);
     finished = true;
-    localStorage.removeItem(KEY);
   }
 
-  const SCREENS = { 'party:intro': showPartyIntro, 'party:write': showPartyWrite, 'party:result': showPartyResult, 'game:vote': showVote };
+  const SCREENS = { 'party:intro': showPartyIntro, 'party:write': showPartyWrite, 'party:result': showPartyResult, 'game:vote': showVote, 'game:intro': showIntro, 'game:result': showResult, 'game:standing': showStanding };
   socket.on('party:intro', showPartyIntro);
   socket.on('party:write', showPartyWrite);
   socket.on('party:result', showPartyResult);
@@ -447,13 +518,19 @@
   });
 
   // Auto rejoin after the network drops (phone screen lock, wifi switch…)
-  socket.on('connect', async () => {
+  socket.on('connect', claimSeat);
+  socket.on('disconnect', () => {
+    seated = false;
     if (!me) return;
-    const res = await emit('player:join', { pin: me.pin, playerId: me.playerId, name: me.name });
-    if (res.ok) applyState(res.state);
-    else { localStorage.removeItem(KEY); me = null; showPinForm(res.error); }
+    dropped = true;
+    toast('Connection lost, reconnecting…', true);
   });
-  socket.on('disconnect', () => { if (me) toast('Connection lost, reconnecting…', true); });
+  window.addEventListener('online', checkLink);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return checkLink();
+    // The browser may discard a hidden page, so keep the unsent answer.
+    if (me && draft.key) localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...draft, seat: me.playerId }));
+  });
 
   if (pin.length === 6) checkPin();
   else if (saved && saved.pin) { pin = saved.pin; checkPin(true); }

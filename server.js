@@ -17,7 +17,9 @@ const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
 const store = new QuizStore(DATA_DIR);
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000 });
+// A connection that dies silently (phone asleep, Wi-Fi switch) is noticed within
+// pingInterval + pingTimeout, on both sides. A question can be as short as 5 s.
+const io = new Server(server, { pingInterval: 4000, pingTimeout: 6000 });
 const games = new GameManager(io);
 
 app.disable('x-powered-by');
