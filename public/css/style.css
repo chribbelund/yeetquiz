@@ -315,7 +315,7 @@ textarea.write { font-family: inherit; min-height: 90px; resize: none; }
 .quiz-card .cover { border-radius: var(--radius) var(--radius) 0 0; }
 .quiz-card .bad, .bad { color: #b3262b; }
 .quiz-card .desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.vote[aria-pressed=true] { background: var(--brand); color: #fff; }
+.upvote[aria-pressed=true] { background: var(--brand); color: #fff; }
 .menu { position: relative; display: flex; }
 .menu summary { list-style: none; }
 .quiz-card .actions { align-items: center; }
