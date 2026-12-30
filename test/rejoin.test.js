@@ -106,3 +106,43 @@ test('every party step gets its own turn, and the leaderboard comes back', (t) =
   assert.equal(sent.event, 'game:standing');
   assert.deepEqual(rejoin(game, a).state.screen, sent);
 });
+
+test('someone who left the lobby for good is not in the game', (t) => {
+  const { game, players: [a, b] } = setup(t, ['A', 'B']);
+  drop(game, a);
+  game.start();
+  assert.deepEqual(game.ranking().map((r) => r.id), [b.id]);
+  for (const step of ['question', 'reveal']) {
+    game.next();
+    assert.equal(game.state, step);
+  }
+  const res = rejoin(game, a); // back after all, one question late
+  assert.equal(res.playerId, a.id);
+  assert.equal(res.state.screen.data.playerCount, 2);
+  assert.equal(res.state.score, 0);
+});
+
+test('a player removed while away stays out until they join again themselves', (t) => {
+  const { game, players: [a] } = setup(t, ['A', 'B']);
+  drop(game, a);
+  game.kick(a.id);
+  assert.equal(rejoin(game, a).ok, false);
+  assert.equal(game.players.size, 1);
+  assert.equal(game.join(fakeSocket(), { name: 'A' }).ok, true);
+});
+
+test('joining twice on one connection gives one seat', (t) => {
+  const { game, players: [a] } = setup(t, ['A']);
+  assert.equal(game.join(a.socket, { name: 'A' }).playerId, a.id);
+  assert.equal(game.join(a.socket, { name: 'A2' }).playerId, a.id);
+  assert.equal(game.players.size, 1);
+});
+
+test('abandoned seats make room in a full lobby', (t) => {
+  const { game, players, tick } = setup(t, Array.from({ length: 300 }, (_, i) => `P${i}`));
+  drop(game, players[7]);
+  assert.equal(game.join(fakeSocket(), { name: 'New' }).ok, false);
+  tick(10001);
+  assert.equal(game.join(fakeSocket(), { name: 'New' }).ok, true);
+  assert.equal(game.players.size, 300);
+});

@@ -60,6 +60,15 @@
     return new Promise((resolve) => socket.emit(ev, data || {}, (res) => resolve(res || {})));
   }
 
+  // An open dialog blocks the page and can cost us the connection. The command
+  // then arrives on a new one before we have resumed, so resume and repeat it.
+  async function command(ev, data) {
+    const res = await emit(ev, data);
+    if (res.error !== 'Not hosting' || !game) return res;
+    await emit('host:resume', { ...game, tab });
+    return emit(ev, data);
+  }
+
   // ---------- screens ----------
 
   function showLobby(players = [], locked = false) {
@@ -98,7 +107,7 @@
       });
       $('#players').addEventListener('click', (e) => {
         const chip = e.target.closest('[data-id]');
-        if (chip && confirm(`Remove ${chip.textContent}?`)) emit('host:kick', { playerId: chip.dataset.id });
+        if (chip && confirm(`Remove ${chip.textContent}?`)) command('host:kick', { playerId: chip.dataset.id });
       });
     }
     const here = players.filter((p) => p.connected).length;
@@ -460,7 +469,7 @@
 
   $('#endBtn').addEventListener('click', async () => {
     if (!confirm('End this game for everyone?')) return;
-    await emit('host:end');
+    await command('host:end');
     forget(game?.pin);
     location.href = '/';
   });

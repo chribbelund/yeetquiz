@@ -56,33 +56,40 @@
 
   // Sends an answer or vote. If the connection is down, or drops before the
   // server confirms, takeSeat() sends it again as long as that turn is open.
-  function submit(ev, data, turn) {
+  // `data` is a function, so edits made while offline are included.
+  function submit(ev, data, turn, task) {
     return new Promise((resolve) => {
-      pending = { ev, data, turn, resolve };
+      pending = { ev, data, turn, task, resolve };
       if (seated) deliver();
       else toast("You're offline. We'll send it when you're back.", true);
     });
   }
-  function deliver() {
+  // `state` is the server's snapshot when this is a repeat after a reconnect.
+  function deliver(state) {
     const p = pending;
+    const screen = view.firstElementChild;
     const slow = setTimeout(checkLink, 2000);
-    socket.emit(p.ev, p.data, (res) => {
+    socket.emit(p.ev, p.data(), (res) => {
       clearTimeout(slow);
       if (pending === p) pending = null;
-      p.resolve(res || {});
+      if (!state || res.ok || !screen.isConnected) return p.resolve(res);
+      // Refused: what we were looking at may be outdated.
+      toast(res.error, true);
+      applyState(state);
     });
   }
   function stillOpen(p, s) {
     if (s.turn !== p.turn || s.answered || s.voted) return false;
-    return s.state !== 'write' || s.screen.data.tasks.some((t) => t.id === p.data.task);
+    return s.state !== 'write' || s.screen.data.tasks.some((t) => t.id === p.task);
   }
 
   // A dead connection can look open for a while. If the server does not reply
   // soon, drop the connection so that a new one is made right away.
   function checkLink() {
-    if (!me || !seated) return;
+    // a drawing can take a while to upload on a slow network
+    if (!me || !seated || pending?.data().drawing) return;
     const engine = socket.io.engine;
-    socket.timeout(3000).emit('player:join', me, (err) => { if (err && socket.io.engine === engine) engine.close(); });
+    socket.timeout(3000).emit('player:ping', {}, (err) => { if (err && socket.io.engine === engine) engine.close(); });
   }
   function setScore(score) {
     $('#meScore').textContent = Number(score || 0).toLocaleString();
@@ -199,7 +206,7 @@
     setHostAway(res.state.hostAway);
     if (dropped) toast("You're back in!");
     dropped = false;
-    if (pending && stillOpen(pending, res.state)) return deliver();
+    if (pending && stillOpen(pending, res.state)) return deliver(res.state);
     pending = null;
     if (!draft.key) { // page was reloaded: pick up a half-written answer
       const kept = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
@@ -280,8 +287,8 @@
       if (empty()) return toast(drawing ? 'Draw something first' : 'Write something first', true);
       if (triple && !timeUp && !mine.items.every((x) => x.trim())) return toast('Write all three', true);
       btn.disabled = true;
-      const answer = drawing ? { drawing: mine.strokes } : triple ? { items: mine.items } : { text: mine.text };
-      const res = await submit('player:answer', { task: d.task, ...answer }, d.turn);
+      const answer = () => ({ task: d.task, ...(drawing ? { drawing: mine.strokes } : triple ? { items: mine.items } : { text: mine.text }) });
+      const res = await submit('player:answer', answer, d.turn, d.task);
       if (!btn.isConnected) return; // the game has moved on
       if (!res.ok && res.error !== 'Already answered') { btn.disabled = false; return toast(res.error, true); }
       buzz(30);
@@ -385,7 +392,7 @@
     $$('.vote').forEach((b) => b.addEventListener('click', async () => {
       $$('.vote').forEach((x) => { x.disabled = true; });
       buzz(30);
-      const res = await submit('player:vote', { entry: Number(b.dataset.id) }, d.turn);
+      const res = await submit('player:vote', () => ({ entry: Number(b.dataset.id) }), d.turn);
       if (!b.isConnected) return; // the game has moved on
       if (!res.ok && res.error !== 'Already voted') {
         $$('.vote').forEach((x) => { x.disabled = false; });
@@ -427,7 +434,7 @@
     $$('.tap').forEach((b) => b.addEventListener('click', async () => {
       $$('.tap').forEach((x) => { x.disabled = true; if (x !== b) x.style.opacity = '.35'; });
       buzz(30);
-      const res = await submit('player:answer', { choice: Number(b.dataset.i) }, d.turn);
+      const res = await submit('player:answer', () => ({ choice: Number(b.dataset.i) }), d.turn);
       if (!b.isConnected) return; // the game has moved on
       if (!res.ok) {
         toast(res.error, true);
