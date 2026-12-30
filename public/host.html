@@ -31,13 +31,19 @@
   const socket = io({ transports: ['websocket', 'polling'], autoConnect: false });
   let game = null; // { pin, hostToken }
   let stopTimer = null;
+  let stopDeal = null;
   let publicUrl = '';
   const seenPlayers = new Set();
 
   const SESSION_KEY = 'yeetquiz:host';
 
-  function setView(html) {
+  function clearRunning() {
     if (stopTimer) { stopTimer(); stopTimer = null; }
+    if (stopDeal) { stopDeal(); stopDeal = null; }
+  }
+
+  function setView(html) {
+    clearRunning();
     view.innerHTML = html;
   }
 
@@ -116,12 +122,20 @@
     return p === 2 ? '<span class="pill">✨ Double points</span>' : p === 0 ? '<span class="pill">No points</span>' : '';
   }
 
+  // The question pops in word by word, always done within about a second.
+  function words(text) {
+    const list = text.split(/\s+/).filter(Boolean);
+    const step = Math.min(0.09, 1 / list.length);
+    return list.map((w, i) => `<span class="word" style="animation-delay:${(i * step).toFixed(3)}s">${esc(w)}</span>`).join(' ');
+  }
+
   function showIntro(d) {
     progress(d);
+    preload(d.image);
     setView(`
       <div class="pill">Question ${d.index + 1} of ${d.total}</div>
       ${pointsLabel(d.points)}
-      <h1 class="big-title">${esc(d.question)}</h1>
+      <h1 class="big-title">${words(d.question)}</h1>
       <div class="progress-bar" style="max-width:600px"><div id="introBar"></div></div>
       ${nextButton('Skip')}`);
     bindNext();
@@ -143,19 +157,136 @@
     }).join('')}</div>`;
   }
 
-  function showQuestion(d) {
+  // The answer-dealing animation and the live question share this screen, so
+  // nothing jumps when the clock starts.
+  function questionScreen(d) {
     progress(d);
     setView(`
-      <div class="q-text">${esc(d.question)}</div>
-      <div class="row" style="justify-content:center;gap:24px;width:100%">
-        <div class="timer-ring" id="timer"><span id="timerNum">${d.timeLimit}</span></div>
-        ${d.image ? `<img class="q-image" src="${esc(d.image)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
-        <div style="text-align:center"><div style="font-size:44px;font-weight:900" id="answeredNum">${d.answered || 0}</div><div class="muted" style="font-weight:800">answers</div></div>
-      </div>
-      ${d.multi ? '<div class="pill">More than one answer is correct</div>' : ''}
-      ${answersHtml(d, false)}
-      ${nextButton('Skip')}`);
+      <div id="qScreen" class="q-screen" data-index="${d.index}">
+        <div class="q-text">${esc(d.question)}</div>
+        <div class="row" style="justify-content:center;gap:24px;width:100%">
+          <div class="timer-ring live" id="timer"><span id="timerNum">${d.timeLimit}</span></div>
+          ${d.image ? `<img class="q-image" src="${esc(d.image)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+          <div class="live" style="text-align:center"><div style="font-size:44px;font-weight:900" id="answeredNum">0</div><div class="muted" style="font-weight:800">answers</div></div>
+        </div>
+        ${d.multi ? '<div class="pill">More than one answer is correct</div>' : ''}
+        ${answersHtml(d, false)}
+        ${nextButton('Skip')}
+      </div>`);
     bindNext();
+    // Reuse the image loaded during the intro so the layout is final right away.
+    const img = $('.q-image');
+    if (img && preloaded && preloaded.complete && preloaded.naturalWidth && preloaded.getAttribute('src') === d.image) {
+      preloaded.className = 'q-image';
+      img.replaceWith(preloaded);
+    }
+  }
+
+  let preloaded = null;
+  function preload(src) {
+    preloaded = null;
+    if (!src) return;
+    preloaded = new Image();
+    preloaded.alt = '';
+    preloaded.referrerPolicy = 'no-referrer';
+    preloaded.src = src;
+  }
+
+  // Question flies up, then each answer slams into the middle of the screen,
+  // hangs there long enough to read, and drops into its slot.
+  function showDealing(d) {
+    questionScreen(d);
+    $('#qScreen').classList.add('dealing');
+    const anims = [];
+    const fx = document.createElement('div');
+    fx.className = 'deal-fx';
+    document.body.appendChild(fx);
+    stopDeal = () => { anims.forEach((a) => a.cancel()); fx.remove(); };
+
+    // Starting partway in (host reloaded) just seeks every animation forward.
+    const play = (el, frames, delay, duration, easing = 'linear', fill = 'none') => {
+      const a = el.animate(frames, { delay, duration, easing, fill });
+      a.currentTime = d.elapsedMs;
+      anims.push(a);
+    };
+
+    const cards = $$('#qScreen .answer');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      cards.forEach((el, i) => play(el, [{ opacity: 0 }, { opacity: 1 }], d.leadMs + i * d.stepMs, 300, 'linear', 'backwards'));
+      return;
+    }
+
+    const qBox = $('#qScreen .q-text');
+    const qr = qBox.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth;
+    const vh = window.innerHeight;
+    play(qBox, [
+      { transform: `translateY(${vh / 2 - (qr.top + qr.height / 2)}px) scale(.9)`, opacity: 0 },
+      { transform: `translateY(${vh / 2 - (qr.top + qr.height / 2)}px) scale(1.06)`, opacity: 1, offset: 0.35 },
+      { transform: 'none', opacity: 1 },
+    ], 0, d.leadMs * 0.85, 'cubic-bezier(.5,0,.2,1)');
+
+    // Middle of the space below the question, so the question stays readable.
+    const top = Math.min(qr.bottom, vh * 0.6);
+    const cx = vw / 2;
+    const cy = (top + vh) / 2;
+    const HIT = 0.14; // fraction of a step at which the card lands
+
+    cards.forEach((el, i) => {
+      const r = el.getBoundingClientRect();
+      const at = `translate(${cx - (r.left + r.width / 2)}px, ${cy - (r.top + r.height / 2)}px)`;
+      const s = Math.max(1, Math.min(1.7, (vw * 0.88) / r.width, ((vh - top) * 0.8) / r.height));
+      const tilt = i % 2 ? 4 : -4;
+      const start = d.leadMs + i * d.stepMs;
+      play(el, [
+        { offset: 0, transform: `${at} scale(${s * 2.6}) rotate(${tilt * 5}deg)`, opacity: 0, zIndex: 20, easing: 'cubic-bezier(.5,0,.9,.5)' },
+        { offset: HIT, transform: `${at} scale(${s * 0.9}) rotate(${tilt}deg)`, opacity: 1, zIndex: 20, easing: 'ease-out' },
+        { offset: 0.22, transform: `${at} scale(${s * 1.07}) rotate(${tilt * 1.3}deg)`, opacity: 1, zIndex: 20, easing: 'ease-in-out' },
+        { offset: 0.3, transform: `${at} scale(${s}) rotate(${tilt}deg)`, opacity: 1, zIndex: 20, easing: 'linear' },
+        { offset: 0.72, transform: `${at} scale(${s * 1.04}) rotate(${tilt * 0.4}deg)`, opacity: 1, zIndex: 20, easing: 'cubic-bezier(.6,-.25,.4,1)' },
+        { offset: 0.93, transform: 'translate(0px, 0px) scale(1.05, .92) rotate(0deg)', opacity: 1, zIndex: 20, easing: 'ease-out' },
+        { offset: 1, transform: 'translate(0px, 0px) scale(1) rotate(0deg)', opacity: 1, zIndex: 20 },
+      ], start, d.stepMs, 'linear', 'backwards');
+
+      // impact: screen shake, shockwave and flying bits in the answer's colour
+      const hit = start + d.stepMs * HIT;
+      play(view, [[0, 0], [-9, 6], [8, -6], [-5, -3], [3, 2], [0, 0]].map(([x, y]) => ({ transform: `translate(${x}px, ${y}px)` })), hit, 320);
+      const piece = (cls) => {
+        const p = document.createElement('i');
+        p.className = `${cls} c${i}`;
+        p.style.left = `${cx}px`;
+        p.style.top = `${cy}px`;
+        fx.appendChild(p);
+        return p;
+      };
+      play(piece('ring'), [
+        { transform: 'translate(-50%, -50%) scale(.2)', opacity: 0.55 },
+        { transform: 'translate(-50%, -50%) scale(1)', opacity: 0 },
+      ], hit, 600, 'cubic-bezier(.1,.7,.3,1)');
+      for (let k = 0; k < 22; k++) {
+        const ang = (k / 22) * Math.PI * 2 + Math.random() * 0.3;
+        const dist = 0.28 + Math.random() * 0.24;
+        const x = Math.cos(ang) * vw * dist;
+        const y = Math.sin(ang) * vh * dist;
+        play(piece('bit'), [
+          { transform: 'translate(0px, 0px) rotate(0deg) scale(1.4)', opacity: 1 },
+          { transform: `translate(${x}px, ${y}px) rotate(${Math.random() * 720 - 360}deg) scale(.3)`, opacity: 0 },
+        ], hit, 650 + Math.random() * 300, 'cubic-bezier(.1,.7,.4,1)');
+      }
+    });
+  }
+
+  function showQuestion(d) {
+    const dealt = $('#qScreen');
+    if (dealt && dealt.dataset.index === String(d.index)) {
+      // Already on screen: stop the animation and bring in the clock.
+      clearRunning();
+      dealt.classList.remove('dealing');
+      $('#nextBtn').disabled = false;
+    } else {
+      questionScreen(d);
+    }
+    $('#answeredNum').textContent = d.answered || 0;
     const ring = $('#timer');
     const total = d.timeLimit * 1000;
     stopTimer = countdown(d.endsAt, d.serverNow, (left) => {
@@ -234,6 +365,7 @@
 
   socket.on('lobby:players', (d) => { if (game) { if ($('#lobby')) showLobby(d.players, d.locked); } });
   socket.on('game:intro', showIntro);
+  socket.on('game:dealing', showDealing);
   socket.on('game:question', showQuestion);
   socket.on('game:answered', (d) => { const el = $('#answeredNum'); if (el) el.textContent = d.answered; });
   socket.on('game:reveal', showReveal);

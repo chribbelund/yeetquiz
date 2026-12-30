@@ -168,6 +168,20 @@ label.field > span { display: block; margin-bottom: 6px; }
 .player-chip.off { opacity: .5; }
 @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
+/* host: question + answers being dealt one by one */
+.stage { overflow: clip; } /* oversized flying cards must not cause scrollbars */
+.big-title .word { display: inline-block; max-width: 100%; animation: wordin .45s cubic-bezier(.2,.9,.3,1.4) both; }
+@keyframes wordin { from { transform: translateY(.6em) scale(.3) rotate(-8deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.q-screen { display: contents; }
+.q-screen .live { animation: pop .35s cubic-bezier(.2,.9,.3,1.5); }
+.q-screen.dealing .live { visibility: hidden; animation: none; }
+.deal-fx { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+.deal-fx i { position: absolute; opacity: 0; }
+.deal-fx .ring { width: 90vmax; height: 90vmax; border-radius: 50%; background: none; border: 3vmax solid; }
+.deal-fx .ring.c0 { color: var(--a0); } .deal-fx .ring.c1 { color: var(--a1); } .deal-fx .ring.c2 { color: var(--a2); }
+.deal-fx .ring.c3 { color: var(--a3); } .deal-fx .ring.c4 { color: var(--a4); } .deal-fx .ring.c5 { color: var(--a5); }
+.deal-fx .bit { width: 18px; height: 18px; border-radius: 4px; }
+
 /* bar chart on reveal */
 .chart { display: flex; align-items: flex-end; justify-content: center; gap: 16px; height: 220px; width: 100%; max-width: 760px; }
 .chart .bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; font-weight: 900; font-size: 22px; }

@@ -167,6 +167,14 @@
       <div class="spinner"></div>`);
   }
 
+  function showDealing(d) {
+    $('#qCounter').textContent = `${d.index + 1} / ${d.total}`;
+    center(`
+      <div class="result-icon">👀</div>
+      <h1 class="big-title" style="font-size:26px">${esc(d.question)}</h1>
+      <p class="muted" style="font-size:18px;font-weight:700">Here come the answers. Look at the big screen!</p>`);
+  }
+
   function showQuestion(d) {
     $('#qCounter').textContent = `${d.index + 1} / ${d.total}`;
     setView(`
@@ -244,6 +252,7 @@
   }
 
   socket.on('game:intro', showIntro);
+  socket.on('game:dealing', showDealing);
   socket.on('game:question', showQuestion);
   socket.on('game:result', showResult);
   socket.on('game:standing', showStanding);

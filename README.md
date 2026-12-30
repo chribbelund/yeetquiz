@@ -5,7 +5,7 @@ A self-hosted live quiz game. The host puts the quiz on a big screen and players
 - Create and edit quizzes in the browser (no accounts; every quiz is visible to everyone)
 - Import and export quizzes as JSON, with image links per question
 - Players join by QR code or PIN, and rejoin on their own after a reload or a dropped connection
-- Each question goes: intro, timed answers, answer chart, leaderboard. The game ends on a podium.
+- Each question goes: intro, answers revealed one by one, timed answering, answer chart, leaderboard. The game ends on a podium.
 - Players see whether they were right, their points, their streak, their rank and the gap to the player ahead
 - Built for phones first
 
@@ -79,7 +79,7 @@ A correct answer scores between 1000 points (answered instantly) and 500 points 
 ## How it works
 
 - `server.js`: Express REST API (`/api/quizzes`), the QR code endpoint, static files and Socket.IO
-- `lib/game.js`: the live game in memory (lobby, intro, question, reveal, leaderboard, podium)
+- `lib/game.js`: the live game in memory (lobby, intro, dealing the answers, question, reveal, leaderboard, podium)
 - `lib/quiz.js`: checks and cleans up quiz JSON
 - `lib/store.js`: one JSON file per quiz in `DATA_DIR/quizzes`
 - `public/`: plain HTML, CSS and JS with no build step (`index`, `edit`, `host`, `play`)
