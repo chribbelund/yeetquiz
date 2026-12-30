@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#1b1035">
   <title>Host · YeetQuiz</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=2">
 </head>
 <body>
   <div class="stage">
@@ -22,7 +22,8 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/js/common.js"></script>
+  <script src="/js/common.js?v=2"></script>
+  <script src="/js/draw.js?v=2"></script>
   <script>
   'use strict';
   const view = $('#view');
@@ -32,6 +33,7 @@
   let game = null; // { pin, hostToken }
   let stopTimer = null;
   let publicUrl = '';
+  let mode = 'quiz';
   const seenPlayers = new Set();
 
   const SESSION_KEY = 'yeetquiz:host';
@@ -75,6 +77,7 @@
           </div>
           <h2 class="big-title" style="font-size:28px" id="playerCount"></h2>
           <div class="players" id="players"></div>
+          ${mode === 'party' ? '<p class="muted" style="font-weight:800;margin:0">🎉 Party game: answer the prompt, then vote for your favourite. Best with 3 or more players.</p>' : ''}
           <p class="muted" style="font-size:14px">Click a name to remove that player.</p>
         </div>`);
       $('#startBtn').addEventListener('click', async () => {
@@ -120,6 +123,7 @@
     progress(d);
     setView(`
       <div class="pill">Question ${d.index + 1} of ${d.total}</div>
+      ${CREATIVE[d.type] ? `<div class="pill">${CREATIVE[d.type].icon} ${CREATIVE[d.type].label}, then vote</div>` : ''}
       ${pointsLabel(d.points)}
       <h1 class="big-title">${esc(d.question)}</h1>
       <div class="progress-bar" style="max-width:600px"><div id="introBar"></div></div>
@@ -143,25 +147,72 @@
     }).join('')}</div>`;
   }
 
-  function showQuestion(d) {
-    progress(d);
-    setView(`
-      <div class="q-text">${esc(d.question)}</div>
-      <div class="row" style="justify-content:center;gap:24px;width:100%">
-        <div class="timer-ring" id="timer"><span id="timerNum">${d.timeLimit}</span></div>
-        ${d.image ? `<img class="q-image" src="${esc(d.image)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
-        <div style="text-align:center"><div style="font-size:44px;font-weight:900" id="answeredNum">${d.answered || 0}</div><div class="muted" style="font-weight:800">answers</div></div>
-      </div>
-      ${d.multi ? '<div class="pill">More than one answer is correct</div>' : ''}
-      ${answersHtml(d, false)}
-      ${nextButton('Skip')}`);
-    bindNext();
+  function timerHtml(d) {
+    return `<div class="timer-ring" id="timer"><span id="timerNum">${d.timeLimit}</span></div>`;
+  }
+  function countHtml(n, label) {
+    return `<div style="text-align:center"><div style="font-size:44px;font-weight:900" id="answeredNum">${n || 0}</div><div class="muted" style="font-weight:800">${label}</div></div>`;
+  }
+  function runTimer(d) {
     const ring = $('#timer');
     const total = d.timeLimit * 1000;
     stopTimer = countdown(d.endsAt, d.serverNow, (left) => {
       $('#timerNum').textContent = Math.ceil(left / 1000);
       ring.style.setProperty('--p', `${(left / total) * 100}%`);
     });
+  }
+
+  function showQuestion(d) {
+    progress(d);
+    const creative = CREATIVE[d.type];
+    setView(`
+      <div class="q-text">${esc(d.question)}</div>
+      <div class="row" style="justify-content:center;gap:24px;width:100%">
+        ${timerHtml(d)}
+        ${d.image ? `<img class="q-image" src="${esc(d.image)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+        ${countHtml(d.answered, 'answers')}
+      </div>
+      ${d.multi ? '<div class="pill">More than one answer is correct</div>' : ''}
+      ${creative ? `<div class="creative-todo"><span>${creative.icon}</span>${creative.todo}</div>` : answersHtml(d, false)}
+      ${nextButton(creative ? 'Go to voting →' : 'Skip')}`);
+    bindNext();
+    runTimer(d);
+  }
+
+  // Answers written or drawn by the players, before and after the vote.
+  function entryHtml(e) {
+    return e.drawing ? drawingSvg(e.drawing) : `<div class="entry-text">${esc(e.text)}</div>`;
+  }
+
+  function showVote(d) {
+    progress(d);
+    setView(`
+      <div class="q-text">${esc(d.question)}</div>
+      <div class="row" style="justify-content:center;gap:24px;width:100%">
+        ${timerHtml(d)}
+        <h1 class="big-title">Vote for your favourite!</h1>
+        ${countHtml(d.voted, 'votes')}
+      </div>
+      <div class="entries ${d.type}">${d.entries.map((e) => `<div class="entry">${entryHtml(e)}</div>`).join('')}</div>
+      ${nextButton('Show results')}`);
+    bindNext();
+    runTimer(d);
+  }
+
+  function showVoteReveal(d) {
+    progress(d);
+    setView(`
+      <div class="q-text">${esc(d.question)}</div>
+      ${d.entries.length ? `<div class="entries ${d.type}">${d.entries.map((e) => `
+        <div class="entry ${e.favourite ? 'win' : ''}">
+          ${entryHtml(e)}
+          <div class="entry-foot">
+            <span class="who">${e.favourite ? '👑 ' : ''}${esc(e.name)}</span>
+            <span>${plural(e.votes, 'vote')}${e.points ? ` · +${e.points.toLocaleString()}` : ''}</span>
+          </div>
+        </div>`).join('')}</div>` : '<h1 class="big-title">Nobody answered 🦗</h1>'}
+      ${nextButton(d.isLast ? 'Final results 🏆' : 'Leaderboard →')}`);
+    bindNext();
   }
 
   function showReveal(d) {
@@ -191,7 +242,7 @@
       <h1 class="big-title">Leaderboard</h1>
       <div class="board">
         ${d.top.map((p, i) => `
-          <div class="board-row" style="animation-delay:${i * 0.08}s">
+          <div class="board-row r${p.rank}" style="animation-delay:${i * 0.08}s">
             <span class="rank">${p.rank}</span>
             <span class="name">${esc(p.name)} ${p.streak >= 3 ? `<span class="streak">🔥${p.streak}</span>` : ''}</span>
             <span>${p.score.toLocaleString()}</span>
@@ -204,18 +255,18 @@
 
   function showPodium(d) {
     $('#progressPill').classList.add('hidden');
-    const [a, b, c] = d.top;
-    const place = (p, n) => (p ? `
-      <div class="place p${n}">
+    const [a, b, c] = d.board;
+    const place = (p) => (p ? `
+      <div class="place p${p.rank}">
         <div class="who">${esc(p.name)}</div>
         <div class="pts">${p.score.toLocaleString()} pts</div>
-        <div class="block">${n}</div>
+        <div class="block">${p.rank}</div>
       </div>` : '<div class="place"></div>');
     setView(`
       <h1 class="big-title">🏆 Final results</h1>
-      <div class="podium">${place(b, 2)}${place(a, 1)}${place(c, 3)}</div>
-      ${d.top.length > 3 ? `<div class="board" style="max-width:560px">${d.top.slice(3).map((p) => `
-        <div class="board-row" style="font-size:18px;padding:10px 14px"><span class="rank" style="width:34px;height:34px;font-size:16px">${p.rank}</span><span class="name">${esc(p.name)}</span><span>${p.score.toLocaleString()}</span></div>`).join('')}</div>` : ''}
+      <div class="podium">${place(b)}${place(a)}${place(c)}</div>
+      <h2 style="margin:10px 0 0">Scoreboard · ${plural(d.board.length, 'player')}</h2>
+      ${scoreboardHtml(d)}
       <div class="row" style="justify-content:center">
         <a class="btn btn-primary btn-lg" href="/host?quiz=${encodeURIComponent(quizId || '')}" id="againBtn">Play again</a>
         <a class="btn btn-lg" href="/" id="homeBtn">Back to quizzes</a>
@@ -237,6 +288,8 @@
   socket.on('game:question', showQuestion);
   socket.on('game:answered', (d) => { const el = $('#answeredNum'); if (el) el.textContent = d.answered; });
   socket.on('game:reveal', showReveal);
+  socket.on('game:vote', showVote);
+  socket.on('game:votereveal', showVoteReveal);
   socket.on('game:leaderboard', showLeaderboard);
   socket.on('game:podium', showPodium);
   socket.on('game:ended', () => { sessionStorage.removeItem(SESSION_KEY); });
@@ -246,6 +299,7 @@
     $('#pinPill').textContent = `PIN ${game.pin}`;
     $('#pinPill').classList.remove('hidden');
     $('#endBtn').classList.remove('hidden');
+    mode = res.state.mode;
     if (res.state.state === 'lobby') showLobby(res.state.players, res.state.locked);
   }
 

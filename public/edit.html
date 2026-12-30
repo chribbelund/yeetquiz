@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#1b1035">
   <title>Edit quiz · YeetQuiz</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=2">
 </head>
 <body>
   <div class="sticky-bar">
@@ -20,7 +20,8 @@
 
   <main class="container">
     <div class="card" style="margin-bottom:18px">
-      <label class="field"><span>Quiz title</span><input id="title" maxlength="120" placeholder="e.g. Friday Trivia"></label>
+      <div class="mode-note hidden" id="partyNote">🎉 <b>Party game</b>: players answer each prompt with text or a drawing, then vote for their favourite.</div>
+      <label class="field"><span id="titleLabel">Quiz title</span><input id="title" maxlength="120" placeholder="e.g. Friday Trivia"></label>
       <label class="field"><span>Description (optional)</span><input id="description" maxlength="500"></label>
       <label class="field" style="margin-bottom:0"><span>Cover image link (optional)</span><input id="coverImage" type="url" placeholder="https://…"></label>
       <img id="coverPreview" class="img-preview hidden" alt="" referrerpolicy="no-referrer">
@@ -31,17 +32,27 @@
     <div class="row" style="justify-content:center;margin-top:10px">
       <button class="btn-primary btn-lg" id="addQ">＋ Add question</button>
       <button class="btn-lg" id="addTF">＋ True / False</button>
+      <button class="btn-lg" id="addWrite">✍️ Write &amp; vote</button>
+      <button class="btn-lg" id="addDraw">🎨 Draw &amp; vote</button>
     </div>
   </main>
 
-  <script src="/js/common.js"></script>
+  <script src="/js/common.js?v=2"></script>
   <script>
   'use strict';
   const params = new URLSearchParams(location.search);
   let quizId = params.get('id');
   let dirty = false;
-  let quiz = { title: '', description: '', coverImage: '', questions: [] };
+  let quiz = { mode: params.get('mode') === 'party' ? 'party' : 'quiz', title: '', description: '', coverImage: '', questions: [] };
+  const PROMPT_HINTS = {
+    freetext: 'e.g. The worst thing to say at a wedding',
+    drawing: 'e.g. Draw a cat with a terrible secret',
+  };
   const TIMES = [5, 10, 15, 20, 30, 45, 60, 90, 120, 240];
+
+  function newCreative(type) {
+    return { type, question: '', image: '', timeLimit: type === 'drawing' ? 90 : 60, points: 1 };
+  }
 
   function newQuestion(tf = false) {
     return tf
@@ -59,18 +70,20 @@
     const host = $('#questions');
     host.innerHTML = '';
     quiz.questions.forEach((q, qi) => {
+      const creative = CREATIVE[q.type];
       const el = document.createElement('div');
       el.className = 'card editor-q';
       el.innerHTML = `
         <div class="q-head">
           <span class="q-num">${qi + 1}</span>
+          ${creative ? `<b>${creative.icon} ${creative.label} &amp; vote</b>` : ''}
           <span class="spacer"></span>
           <button class="btn-sm" data-act="up" title="Move up" ${qi === 0 ? 'disabled' : ''}>↑</button>
           <button class="btn-sm" data-act="down" title="Move down" ${qi === quiz.questions.length - 1 ? 'disabled' : ''}>↓</button>
           <button class="btn-sm" data-act="dup" title="Duplicate">⧉</button>
           <button class="btn-sm btn-danger" data-act="del" title="Delete">✕</button>
         </div>
-        <label class="field"><span>Question</span><input data-f="question" maxlength="300" value="${esc(q.question)}" placeholder="Type your question"></label>
+        <label class="field"><span>${creative ? 'Prompt' : 'Question'}</span><input data-f="question" maxlength="300" value="${esc(q.question)}" placeholder="${creative ? PROMPT_HINTS[q.type] : 'Type your question'}"></label>
         <label class="field"><span>Image link (optional)</span><input data-f="image" type="url" value="${esc(q.image)}" placeholder="https://…"></label>
         <img class="img-preview hidden" alt="" referrerpolicy="no-referrer">
         <div class="q-settings" style="margin:12px 0">
@@ -85,6 +98,7 @@
             </select>
           </label>
         </div>
+        ${creative ? `<p style="color:var(--muted);font-size:13px;margin:0">No right answer: players ${q.type === 'drawing' ? 'draw' : 'write'} on their phones and vote for their favourite. The favourite gets full points, the others in proportion to their votes.</p>` : `
         <div class="ans-grid">
           ${q.answers.map((a, ai) => `
             <div class="ans-edit c${ai}">
@@ -94,7 +108,7 @@
             </div>`).join('')}
         </div>
         ${q.answers.length < 6 ? '<button class="btn-sm" data-act="addans" style="margin-top:10px">＋ Answer</button>' : ''}
-        <p style="color:var(--muted);font-size:13px;margin:8px 0 0">Tap ✓ to mark the correct answer. Mark several if more than one is accepted.</p>`;
+        <p style="color:var(--muted);font-size:13px;margin:8px 0 0">Tap ✓ to mark the correct answer. Mark several if more than one is accepted.</p>`}`;
       const img = el.querySelector('.img-preview');
       img.addEventListener('error', () => img.classList.add('hidden'));
       preview(img, q.image);
@@ -138,6 +152,11 @@
   }
 
   function fillMeta() {
+    const party = quiz.mode === 'party';
+    $('#partyNote').classList.toggle('hidden', !party);
+    $('#titleLabel').textContent = party ? 'Party game title' : 'Quiz title';
+    $('#addQ').classList.toggle('hidden', party);
+    $('#addTF').classList.toggle('hidden', party);
     $('#title').value = quiz.title;
     $('#description').value = quiz.description || '';
     $('#coverImage').value = quiz.coverImage || '';
@@ -153,10 +172,12 @@
   // can be saved as a 2- or 3-answer question.
   function payload() {
     return {
+      mode: quiz.mode,
       title: quiz.title.trim(),
       description: (quiz.description || '').trim(),
       coverImage: (quiz.coverImage || '').trim(),
       questions: quiz.questions.map((q, qi) => {
+        if (CREATIVE[q.type]) return { type: q.type, question: q.question.trim(), image: q.image.trim(), timeLimit: q.timeLimit, points: q.points };
         const keep = [];
         q.answers.forEach((a, i) => { if (a.trim() || i < 2) keep.push(i); });
         const correct = q.correct.filter((c) => keep.includes(c)).map((c) => keep.indexOf(c));
@@ -166,8 +187,16 @@
     };
   }
 
-  $('#addQ').addEventListener('click', () => { quiz.questions.push(newQuestion()); dirty = true; renderQuestions(); $('#questions').lastElementChild.querySelector('input').focus(); });
-  $('#addTF').addEventListener('click', () => { quiz.questions.push(newQuestion(true)); dirty = true; renderQuestions(); $('#questions').lastElementChild.querySelector('input').focus(); });
+  function add(q) {
+    quiz.questions.push(q);
+    dirty = true;
+    renderQuestions();
+    $('#questions').lastElementChild.querySelector('input').focus();
+  }
+  $('#addQ').addEventListener('click', () => add(newQuestion()));
+  $('#addTF').addEventListener('click', () => add(newQuestion(true)));
+  $('#addWrite').addEventListener('click', () => add(newCreative('freetext')));
+  $('#addDraw').addEventListener('click', () => add(newCreative('drawing')));
 
   $('#saveBtn').addEventListener('click', async () => {
     let body;
@@ -198,10 +227,10 @@
         quiz = await api(`/api/quizzes/${quizId}`);
         document.title = `Edit: ${quiz.title} · YeetQuiz`;
         // show 4 answer slots for editing convenience
-        quiz.questions.forEach((q) => { while (q.answers.length < 4 && !(q.answers.length === 2 && /^(true|false)$/i.test(q.answers[0]))) q.answers.push(''); });
+        quiz.questions.forEach((q) => { if (CREATIVE[q.type]) return; while (q.answers.length < 4 && !(q.answers.length === 2 && /^(true|false)$/i.test(q.answers[0]))) q.answers.push(''); });
       } catch (e) { toast(e.message, true); quizId = null; }
     } else {
-      quiz.questions.push(newQuestion());
+      quiz.questions.push(quiz.mode === 'party' ? newCreative('freetext') : newQuestion());
     }
     fillMeta();
     renderQuestions();

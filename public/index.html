@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#1b1035">
   <title>YeetQuiz</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=2">
 </head>
 <body>
   <header class="topbar">
@@ -34,6 +34,7 @@
       <input class="search" id="search" type="search" placeholder="Search…" aria-label="Search quizzes">
       <button id="importBtn">⬆ Import JSON</button>
       <a class="btn btn-primary" href="/edit">＋ New quiz</a>
+      <a class="btn btn-party" href="/edit?mode=party">🎉 New party game</a>
     </div>
     <div class="quiz-grid" id="quizGrid"></div>
     <div class="empty hidden" id="empty">No quizzes yet. Create one or import a JSON file.</div>
@@ -62,10 +63,15 @@
       "answers": ["Rome", "Paris", "Oslo", "Bern"], // 2-6 answers
       "correct": 1                       // index from 0, or [0, 2] for several
     },
-    { "question": "The sky is blue.", "type": "truefalse", "correct": true }
+    { "question": "The sky is blue.", "type": "truefalse", "correct": true },
+
+    // no right answer: players write or draw, then vote for a favourite
+    { "question": "The worst thing to say at a wedding", "type": "freetext" },
+    { "question": "Draw a cat with a secret", "type": "drawing" }
   ]
 }</pre>
         <p style="color:var(--muted);font-size:14px">Answers can also be objects: <code>{"text": "Paris", "correct": true}</code>. <a href="/example-quiz.json" download>Download an example</a>.</p>
+        <p style="color:var(--muted);font-size:14px">Add <code>"mode": "party"</code> next to the title for a party game with only <code>freetext</code> and <code>drawing</code> questions. <a href="/party-game.json" download>Download a party game</a>.</p>
       </details>
       <div class="row">
         <span class="spacer"></span>
@@ -75,7 +81,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js"></script>
+  <script src="/js/common.js?v=2"></script>
   <script>
   'use strict';
   let quizzes = [];
@@ -97,7 +103,7 @@
         <div class="cover">${q.coverImage ? `<img src="${esc(q.coverImage)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.nextElementSibling.hidden=false;this.remove()">` : ''}<span ${q.coverImage ? 'hidden' : ''}>${esc(q.title.slice(0, 1).toUpperCase())}</span></div>
         <div class="body">
           <h3>${esc(q.title)}</h3>
-          <div class="meta">${q.questionCount} question${q.questionCount === 1 ? '' : 's'}</div>
+          <div class="meta">${q.mode === 'party' ? `<span class="badge">🎉 Party game</span> ${plural(q.questionCount, 'prompt')}` : plural(q.questionCount, 'question')}</div>
           ${q.description ? `<p class="desc">${esc(q.description)}</p>` : ''}
         </div>
         <div class="actions">

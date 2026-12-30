@@ -1,0 +1,14 @@
+{
+  "title": "Yeet Party",
+  "mode": "party",
+  "description": "Write and draw silly answers, then vote for your favourite. Best with 3 or more players.",
+  "questions": [
+    { "type": "freetext", "question": "The worst thing to say on a first date" },
+    { "type": "drawing", "question": "Draw your boss as an animal" },
+    { "type": "freetext", "question": "A terrible name for a new energy drink" },
+    { "type": "drawing", "question": "Draw the invention nobody asked for" },
+    { "type": "freetext", "question": "What your cat is really thinking when it stares at you" },
+    { "type": "drawing", "question": "Draw the final boss of Monday mornings", "points": 2 },
+    { "type": "freetext", "question": "The last words of the world's worst superhero", "points": 2 }
+  ]
+}
