@@ -86,16 +86,78 @@ test('a host who reloads and cannot play sound yet does not hold up the game', a
   assert.equal(game.state, 'dealing');
 });
 
-test('party games are left alone', (t) => {
-  const { game, tick } = setup(t, { quiz: { mode: 'party', game: 'bluff', questions: [{ type: 'bluff', question: 'Q?', answer: 'Yes', decoys: [], timeLimit: 30, points: 1 }] } });
-  game.join(fakeSocket('p2'), { name: 'B' });
-  game.start();
-  const { state } = game;
+const party = (game, questions, extra) => ({ mode: 'party', game, questions: questions.map((question) => ({ type: 'freetext', question, answer: 'Yes', decoys: ['No', 'Maybe'], timeLimit: 30, points: 1 })), ...extra });
+
+// Plays a party game with the host pressing next, and returns what was read on each step.
+async function playParty(t, quiz) {
+  const read = [];
+  const s = setup(t, { quiz, clip: async (text) => ({ wav: text, ms: 9000 }) });
+  const { game, host, tick } = s;
+  ['B', 'C'].forEach((name) => game.join(fakeSocket(name), { name }));
   game.setVoice(true);
-  game.setVoice(false);
-  assert.equal(game.state, state);
-  tick(4500);
-  assert.equal(game.state, state);
+  game.start();
+  for (let i = 0; i < 40 && game.state !== 'podium'; i++) {
+    host.sent.length = 0;
+    await flush();
+    const said = host.sent.filter((m) => m.event === 'game:speak').map((m) => m.data.wav);
+    read.push([game.state, ...said]);
+    if (game.state === 'write') {
+      for (const id of game.players.keys()) for (const task of game.openTasks(id)) game.answer(id, { task: task.id, text: `Lie ${id}`, drawing: [{ c: 0, w: 0, p: [1, 1, 2, 2] }] });
+      tick(500);
+    } else game.next();
+  }
+  return read;
+}
+
+test('bluff reads the rules, then each question once', async (t) => {
+  const read = await playParty(t, party('bluff', ['Vad är detta?', 'Vad är det där?']));
+  assert.match(read[0][1], /^Bluff\. Write a lie/);
+  assert.deepEqual(read.slice(1), [
+    ['write', 'Vad är detta?'], ['vote'], ['result'],
+    ['write', 'Vad är det där?'], ['vote'], ['result'],
+  ]);
+});
+
+test('duels keep prompts secret until the vote', async (t) => {
+  const read = await playParty(t, party('duel', ['Same prompt'], { rounds: 1 }));
+  assert.equal(read[0][0], 'intro');
+  assert.deepEqual(read[1], ['write']);
+  assert.deepEqual(read.slice(2), Array(3).fill([['vote', 'Same prompt'], ['result']]).flat());
+});
+
+test('sketch never reads the secret titles, and likely reads every question', async (t) => {
+  const sketch = await playParty(t, party('sketch', ['Secret one', 'Secret two', 'Secret three'], { rounds: 1 }));
+  assert.ok(!sketch.flat().some((line) => /Secret/.test(line)));
+  assert.equal(sketch.flat().filter((line) => /^Drawing \d of 3/.test(line)).length, 3);
+  t.mock.timers.reset();
+  const likely = await playParty(t, party('likely', ['Who one?', 'Who two?']));
+  assert.deepEqual(likely.slice(1), [['vote', 'Who one?'], ['result'], ['vote', 'Who two?'], ['result']]);
+});
+
+test('party rules stay up until they have been read, unless muted', async (t) => {
+  const { game, tick, spoken } = setup(t, { quiz: party('bluff', ['Q?']) });
+  game.join(fakeSocket('B'), { name: 'B' });
+  game.setVoice(true);
+  assert.equal(game.qIndex, -1); // preparing the rules does not start the game
+  game.start();
+  await flush();
+  assert.equal(spoken(), 1);
+  tick(9400);
+  assert.equal(game.state, 'intro');
+  tick(100);
+  assert.equal(game.state, 'write');
+  t.mock.timers.reset();
+  const muted = setup(t, { quiz: party('bluff', ['Q?']) });
+  muted.game.join(fakeSocket('B'), { name: 'B' });
+  muted.game.start();
+  muted.game.setVoice(true);
+  await flush();
+  muted.tick(1000);
+  muted.game.setVoice(false);
+  muted.tick(5999);
+  assert.equal(muted.game.state, 'intro');
+  muted.tick(1);
+  assert.equal(muted.game.state, 'write');
 });
 
 test('the language comes from the whole quiz, also without answers', () => {

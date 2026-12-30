@@ -12,7 +12,7 @@ A self-hosted live quiz game. The host puts the quiz on a big screen and players
 - Four party games: one-on-one duels, bluffing, drawing with fake titles, and "most likely to"
 - Each question goes: intro, answers revealed one by one, timed answering, answer chart, leaderboard. The game ends on a podium with the full scoreboard, on the big screen and on every phone.
 - Players see whether they were right, their points, their streak, their rank and the gap to the player ahead
-- A male voice reads each question aloud on the host screen, in Swedish or English, with a mute button in the top right corner (quizzes, not party games)
+- A male voice reads each question aloud on the host screen, in Swedish or English, with a mute button in the top right corner
 - Built for phones first
 
 ## Deploy on Coolify
@@ -88,7 +88,7 @@ npm install && npm run fetch-voice && npm start
 
 ## Reading questions aloud
 
-The host screen reads each question aloud, then reveals the answers. Party games are not read aloud. Players' phones stay silent. The 🔊 button in the top right corner of the host screen mutes the voice, and the browser remembers the choice.
+The host screen reads each question aloud, then reveals the answers. In party games it reads the rules, and each prompt when it first appears on the big screen. The rules are always in English. Players' phones stay silent. The 🔊 button in the top right corner of the host screen mutes the voice, and the browser remembers the choice.
 
 The voice is [Supertonic 3](https://github.com/supertone-inc/supertonic), an open model that runs on the server's CPU through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). Nothing is sent to a speech service. The app works out from the quiz text whether it is in Swedish or English. The Docker image includes the model, and it needs about 400 MB of extra memory while running.
 

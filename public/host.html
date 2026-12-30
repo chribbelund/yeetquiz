@@ -452,6 +452,7 @@
   // ---------- party games ----------
 
   function showPartyIntro(d) {
+    stopSpeech();
     progress(d);
     setView(`
       <div style="font-size:110px;line-height:1">${d.icon}</div>
@@ -462,6 +463,7 @@
   }
 
   function showPartyWrite(d) {
+    stopSpeech();
     progress(d);
     setView(`
       ${topicHtml(d)}
@@ -476,6 +478,7 @@
   }
 
   function showPartyResult(d) {
+    stopSpeech();
     progress(d);
     setView(`
       ${topicHtml(d)}
@@ -594,7 +597,7 @@
     $('#endBtn').classList.remove('hidden');
     partyGame = PARTY_GAMES[res.state.game] || null;
     minPlayers = res.state.minPlayers;
-    $('#muteBtn').classList.toggle('hidden', !hasVoice || !!partyGame); // party games are not read aloud
+    $('#muteBtn').classList.toggle('hidden', !hasVoice);
     if (res.state.state === 'lobby') showLobby(res.state.players, res.state.locked);
   }
 
