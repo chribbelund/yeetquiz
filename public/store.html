@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1035">
+  <title>Quiz store · YeetQuiz</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <link rel="stylesheet" href="/css/style.css?v=3">
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="/"><span class="mark">⚡</span><span>YeetQuiz</span></a>
+    <span class="spacer"></span>
+    <nav id="nav"></nav>
+  </header>
+
+  <main class="container">
+    <h1 class="big-title">Quiz store</h1>
+    <p class="muted-light">Quizzes and party games made by other players. Host any of them right away, or copy one and make it your own.</p>
+    <form class="section-head" id="filters" role="search">
+      <input class="search" name="q" type="search" maxlength="100" placeholder="Search…" aria-label="Search the store">
+      <select name="sort" aria-label="Sort by" style="width:auto">
+        <option value="top">Most upvoted</option><option value="new">Newest</option><option value="played">Most played</option>
+      </select>
+      <select name="mode" aria-label="Type" style="width:auto">
+        <option value="">All types</option><option value="quiz">Quizzes</option><option value="party">Party games</option>
+      </select>
+    </form>
+    <div class="quiz-grid" id="grid"></div>
+    <div class="empty hidden" id="empty"></div>
+    <div class="row" style="justify-content:center;margin-top:24px"><button class="hidden" id="more">Show more</button></div>
+  </main>
+
+  <script src="/js/common.js?v=3"></script>
+  <script src="/js/account.js"></script>
+  <script>
+  'use strict';
+  const form = $('#filters');
+  const grid = quizGrid($('#grid'), load);
+  const params = new URLSearchParams(location.search);
+  for (const k of ['q', 'sort', 'mode']) if (params.get(k)) form.elements[k].value = params.get(k);
+  let quizzes = [];
+  let page = 1;
+  let latest = 0;
+
+  async function load(next = false) {
+    const append = next === true;
+    const run = ++latest;
+    const query = new URLSearchParams([...new FormData(form)].filter(([, v]) => v && v !== 'top'));
+    history.replaceState(null, '', `/store${query.size ? `?${query}` : ''}`);
+    if (!append) page = 1;
+    query.set('page', append ? page + 1 : 1);
+    try {
+      const res = await api(`/api/store?${query}`);
+      if (run !== latest) return; // a newer search is on its way
+      if (append) page += 1;
+      quizzes = append ? [...quizzes, ...res.quizzes.filter((q) => !quizzes.some((x) => x.id === q.id))] : res.quizzes;
+      await grid.show(quizzes);
+      $('#more').classList.toggle('hidden', !res.more);
+      $('#empty').classList.toggle('hidden', quizzes.length > 0);
+      $('#empty').textContent = query.has('q') || query.has('mode') ? 'Nothing in the store matches that.' : 'The store is empty. Be the first: publish one of your quizzes from its ⋯ menu.';
+    } catch (e) { toast(e.message, true); }
+  }
+
+  let typing;
+  form.elements.q.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(load, 250); });
+  form.addEventListener('change', (e) => { if (e.target.name !== 'q') load(); });
+  form.addEventListener('submit', (e) => { e.preventDefault(); load(); });
+  $('#more').addEventListener('click', () => load(true));
+  load();
+  </script>
+</body>
+</html>

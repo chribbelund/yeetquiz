@@ -27,6 +27,8 @@
       <label class="field hidden" id="roundsField" style="margin:12px 0 0"><span>Rounds</span>
         <select id="rounds"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
       </label>
+      <label class="check-row hidden" id="siteRow"><input type="checkbox" id="site">Site-wide game: show it on the front page for everyone</label>
+      <p class="hint hidden" id="shareNote" style="margin:14px 0 0"></p>
       <img id="coverPreview" class="img-preview hidden" alt="" referrerpolicy="no-referrer">
     </div>
 
@@ -36,6 +38,7 @@
   </main>
 
   <script src="/js/common.js?v=3"></script>
+  <script src="/js/account.js"></script>
   <script>
   'use strict';
   // /edit?mode=party&game=bluff starts a new party game
@@ -238,12 +241,13 @@
     try {
       const saved = quizId
         ? await api(`/api/quizzes/${quizId}`, { method: 'PUT', body })
-        : await api('/api/quizzes', { method: 'POST', body });
+        : await api(`/api/quizzes${$('#site').checked ? '?site=1' : ''}`, { method: 'POST', body });
       quizId = saved.id;
       history.replaceState(null, '', `/edit?id=${saved.id}`);
       dirty = false;
+      showSharing(saved);
       toast('Saved ✓');
-    } catch (e) { toast(e.message, true); }
+    } catch (e) { toast(e.status === 401 ? 'You are signed out. Sign in again in another tab, then come back and save.' : e.message, true); }
   });
 
   $('#exportBtn').addEventListener('click', () => {
@@ -255,15 +259,35 @@
 
   window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
+  // Who sees this quiz once it is saved.
+  function showSharing(q) {
+    $('#siteRow').classList.add('hidden');
+    $('#shareNote').textContent = q.site ? 'Site-wide game: everyone sees your changes when you save.'
+      : q.published ? 'This quiz is in the quiz store, and your changes show up there when you save.' : '';
+    $('#shareNote').classList.toggle('hidden', !$('#shareNote').textContent);
+  }
+
   (async () => {
+    const { user } = await me;
+    if (!user) return location.replace(loginUrl());
+    if (user.admin && !quizId) {
+      $('#siteRow').classList.remove('hidden');
+      $('#site').checked = params.get('site') === '1';
+    }
     if (quizId) {
       try {
         quiz = await api(`/api/quizzes/${quizId}`);
+        if (!quiz.canEdit) throw new Error('You can only change your own quizzes. Copy this one to make your own version.');
+        showSharing(quiz);
         if (quiz.mode === 'party') quiz.game ||= 'duel';
         document.title = `Edit: ${quiz.title} · YeetQuiz`;
         // show 4 answer slots for editing convenience
         quiz.questions.forEach((q) => { if (!q.answers) return; while (q.answers.length < 4 && !(q.answers.length === 2 && /^(true|false)$/i.test(q.answers[0]))) q.answers.push(''); });
-      } catch (e) { toast(e.message, true); quizId = null; }
+      } catch (e) {
+        $('main').innerHTML = `<div class="empty"><h2>${esc(e.message)}</h2><a class="btn btn-primary" href="/">Back to quizzes</a></div>`;
+        $('#saveBtn').disabled = $('#exportBtn').disabled = true;
+        return;
+      }
     } else {
       quiz.questions.push(quiz.mode === 'party' ? newOpen(partyGame().question ? quiz.game : 'freetext') : newQuestion());
     }

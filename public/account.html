@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1035">
+  <title>Account · YeetQuiz</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <link rel="stylesheet" href="/css/style.css?v=3">
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="/"><span class="mark">⚡</span><span>YeetQuiz</span></a>
+    <span class="spacer"></span>
+    <nav id="nav"></nav>
+  </header>
+
+  <main class="container narrow hidden" id="main">
+    <h1 class="big-title" style="margin-bottom:18px">Your account</h1>
+    <form class="card" method="post" id="nameForm">
+      <h2>Name</h2>
+      <p class="hint">Shown with quizzes you publish. You sign in with <b id="email"></b>.</p>
+      <label class="field"><span>Name</span><input name="name" autocomplete="nickname" required minlength="2" maxlength="30"></label>
+      <button class="btn-primary" type="submit">Save name</button>
+    </form>
+    <form class="card" method="post" id="passwordForm">
+      <h2>Password</h2>
+      <p class="hint">Changing it signs you out on your other devices.</p>
+      <input type="hidden" autocomplete="username" id="username">
+      <label class="field"><span>Current password</span><input name="currentPassword" type="password" autocomplete="current-password" required maxlength="128"></label>
+      <label class="field"><span id="newLabel">New password</span><input name="newPassword" type="password" autocomplete="new-password" required maxlength="128"></label>
+      <button class="btn-primary" type="submit">Change password</button>
+    </form>
+    <div class="card">
+      <h2>Sign out</h2>
+      <div class="row"><button id="signOut" class="btn-dark">Sign out</button><button id="signOutOthers">Sign out my other devices</button></div>
+    </div>
+    <form class="card" method="post" id="deleteForm">
+      <h2>Delete account</h2>
+      <p class="hint">Deletes your account and all your quizzes, also the ones in the store. Copies that other people made stay with them. This cannot be undone.</p>
+      <label class="field"><span>Password</span><input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+      <button class="btn-danger" type="submit">Delete my account</button>
+    </form>
+  </main>
+
+  <script src="/js/common.js?v=3"></script>
+  <script src="/js/account.js"></script>
+  <script>
+  'use strict';
+  me.then(({ user, passwordMin }) => {
+    if (!user) return location.replace(loginUrl());
+    $('#main').classList.remove('hidden');
+    $('#email').textContent = $('#username').value = user.email;
+    $('#nameForm [name=name]').value = user.name;
+    $('#passwordForm [name=newPassword]').minLength = passwordMin;
+    $('#newLabel').textContent = `New password (at least ${passwordMin} characters)`;
+  });
+
+  onSubmit($('#nameForm'), async ({ name }) => {
+    await authCall('update-user', { name });
+    location.reload();
+  });
+  onSubmit($('#passwordForm'), async ({ currentPassword, newPassword }) => {
+    await authCall('change-password', { currentPassword, newPassword, revokeOtherSessions: true });
+    $('#passwordForm').reset();
+    toast('Password changed ✓');
+  });
+  onSubmit($('#deleteForm'), async ({ password }) => {
+    if (!confirm('Delete your account and all your quizzes for good?')) return;
+    await authCall('delete-user', { password });
+    location.replace('/');
+  });
+  $('#signOut').addEventListener('click', async () => {
+    try { await authCall('sign-out'); location.replace('/'); } catch (e) { toast(e.message, true); }
+  });
+  $('#signOutOthers').addEventListener('click', async () => {
+    try { await authCall('revoke-other-sessions'); toast('Your other devices are signed out ✓'); } catch (e) { toast(e.message, true); }
+  });
+  </script>
+</body>
+</html>

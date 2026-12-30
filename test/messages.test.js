@@ -37,10 +37,11 @@ const once = (s, event) => new Promise((resolve, reject) => {
   s.once(event, (data) => { clearTimeout(t); resolve(data); });
 });
 
-async function addQuiz(quiz) {
-  const res = await fetch(`${url}/api/quizzes`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(quiz) });
-  assert.equal(res.status, 201);
-  return (await res.json()).id;
+// Quizzes that are there before the server starts become site-wide, so anyone can host them.
+function addQuiz(id, quiz) {
+  fs.mkdirSync(path.join(dataDir, 'quizzes'), { recursive: true });
+  fs.writeFileSync(path.join(dataDir, 'quizzes', `${id}.json`), JSON.stringify(quiz));
+  return id;
 }
 
 async function newGame(id, names = ['Ann', 'Bo']) {
@@ -77,6 +78,9 @@ async function gameInfo(pin) {
 
 before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yeetquiz-'));
+  quizId = addQuiz('quizId', { title: 'Choice', questions: [{ question: 'Pick B', answers: ['A', 'B'], correct: 1, timeLimit: 60 }] });
+  drawId = addQuiz('drawId', { title: 'Draw', questions: [{ type: 'drawing', question: 'Draw', timeLimit: 60 }] });
+  partyId = addQuiz('partyId', { title: 'Party', mode: 'party', game: 'likely', questions: [{ question: 'Who?' }] });
   const port = await new Promise((resolve) => {
     const s = net.createServer().listen(0, () => { const { port: p } = s.address(); s.close(() => resolve(p)); });
   });
@@ -87,9 +91,7 @@ before(async () => {
     child.stdout.on('data', (d) => { if (String(d).includes('listening')) resolve(); });
     child.once('exit', () => reject(new Error(`server did not start: ${log}`)));
   });
-  quizId = await addQuiz({ title: 'Choice', questions: [{ question: 'Pick B', answers: ['A', 'B'], correct: 1, timeLimit: 60 }] });
-  drawId = await addQuiz({ title: 'Draw', questions: [{ type: 'drawing', question: 'Draw', timeLimit: 60 }] });
-  partyId = await addQuiz({ title: 'Party', mode: 'party', game: 'likely', questions: [{ question: 'Who?' }] });
+  log = ''; // only what the tests below cause matters
   bystander = await newGame(quizId);
   sockets = [];
 });
@@ -103,10 +105,10 @@ afterEach(async () => {
 });
 
 after(() => {
-  assert.equal(log, ''); // bad input is turned away quietly, not logged as an error
   if (bystander) [bystander.host, ...bystander.players].forEach((s) => s.close());
   if (child) child.kill('SIGKILL');
   fs.rmSync(dataDir, { recursive: true, force: true });
+  assert.equal(log, ''); // bad input is turned away quietly, not logged as an error
 });
 
 const EVENTS = ['host:create', 'host:resume', 'host:start', 'host:next', 'host:kick', 'host:lock', 'host:end', 'player:join', 'player:answer', 'player:vote'];

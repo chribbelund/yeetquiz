@@ -5,7 +5,7 @@
 
 const { test, before, after, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { spawn, execFileSync } = require('node:child_process');
+const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
@@ -43,7 +43,7 @@ before(async () => {
     const s = net.createServer().listen(0, () => { const { port: p } = s.address(); s.close(() => resolve(p)); });
   });
   url = `http://127.0.0.1:${port}`;
-  child = spawn(process.execPath, ['server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT: port, DATA_DIR: dataDir } });
+  child = spawn(process.execPath, ['-r', './test/slow-session.js', 'server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT: port, DATA_DIR: dataDir } });
   await new Promise((resolve, reject) => {
     child.stdout.on('data', (d) => { if (String(d).includes('listening')) resolve(); });
     child.once('exit', () => reject(new Error('server did not start')));
@@ -125,18 +125,12 @@ test('taking over another game lets go of the first', async () => {
 });
 
 test('a host who disconnects while the game is being created leaves none behind', async () => {
-  // A named pipe keeps the server waiting for the quiz until we write it.
-  const pipe = path.join(dataDir, 'quizzes', 'slowquiz.json');
-  const quiz = fs.readFileSync(path.join(dataDir, 'quizzes', `${quizId}.json`));
-  execFileSync('mkfifo', [pipe]);
   const start = await gameCount();
-  const s = connect();
+  const s = io(url, { transports: ['websocket'], reconnection: false, forceNew: true, extraHeaders: { 'x-test-slow': '1' } });
   await new Promise((resolve) => { s.on('connect', resolve); });
-  s.emit('host:create', { quizId: 'slowquiz' });
+  s.emit('host:create', { quizId });
   await wait(100);
-  s.disconnect();
-  await wait(100);
-  await fs.promises.writeFile(pipe, quiz);
-  await wait(200);
+  s.disconnect(); // while the server is still looking up who this is
+  await wait(400);
   assert.equal(await gameCount(), start);
 });
