@@ -155,7 +155,8 @@ test('party games wait for a reload while writing and voting, but not for long',
   assert.equal(game.state, 'result');
 });
 
-test('a party vote is not skipped because its only voter is reloading', (t) => {
+// Plays a three player duel up to its first vote, whose only voter just dropped.
+function duelWithVoterGone(t) {
   const { game, players, tick } = setup(t, ['A', 'B', 'C'], {
     title: 'D', mode: 'party', game: 'duel', rounds: 1,
     questions: [{ type: 'freetext', question: 'Q', timeLimit: LIMIT_S, points: 1 }],
@@ -168,8 +169,33 @@ test('a party vote is not skipped because its only voter is reloading', (t) => {
   game.leave(voter.socket);
   tick(400);
   assert.equal(game.state, 'vote');
+  return { game, voter, tick };
+}
+
+test('a party vote is not skipped because its only voter is reloading', (t) => {
+  const { game, voter, tick } = duelWithVoterGone(t);
   rejoin(game, voter);
+  tick(8000);
+  assert.equal(game.state, 'vote');
   assert.equal(game.vote(voter.id, 0).ok, true);
   tick(400);
   assert.equal(game.state, 'result');
+});
+
+test('a party vote does not stall when its only voter is gone for good', (t) => {
+  const { game, tick } = duelWithVoterGone(t);
+  tick(5000);
+  assert.equal(game.state, 'result');
+});
+
+test('the question still ends early when the last one present reloads after answering', (t) => {
+  const { game, players: [a, b], tick } = setup(t, ['A', 'B']);
+  game.answer(a.id, { choice: 0 });
+  game.leave(b.socket);
+  tick(1000);
+  game.leave(a.socket);
+  tick(1000);
+  rejoin(game, a);
+  tick(4000);
+  assert.equal(game.state, 'reveal');
 });
