@@ -1,0 +1,33 @@
+{
+  "title": "Yeet Party",
+  "mode": "party",
+  "game": "duel",
+  "rounds": 2,
+  "description": "One-on-one duels: write or draw the best answer and win the vote. 3 or more players.",
+  "questions": [
+    {"type": "freetext", "question": "The worst thing to say on a first date"},
+    {"type": "freetext", "question": "A terrible name for a new energy drink"},
+    {"type": "freetext", "question": "What your cat is really thinking when it stares at you"},
+    {"type": "freetext", "question": "The last words of the world's worst superhero"},
+    {"type": "freetext", "question": "A rejected flavour of ice cream"},
+    {"type": "freetext", "question": "The real reason the dinosaurs died out"},
+    {"type": "fillblank", "question": "Scientists have finally proved that ___ is bad for you"},
+    {"type": "fillblank", "question": "My grandmother's secret ingredient is ___"},
+    {"type": "fillblank", "question": "I was banned from the swimming pool for ___"},
+    {"type": "fillblank", "question": "The new royal baby will be named ___"},
+    {"type": "acronym", "question": "BLT"},
+    {"type": "acronym", "question": "YEET"},
+    {"type": "acronym", "question": "NASA"},
+    {"type": "acronym", "question": "WIFI"},
+    {"type": "triple", "question": "Three things you never want to hear from a pilot"},
+    {"type": "triple", "question": "Three things in a wizard's fridge"},
+    {"type": "triple", "question": "Three signs that your boss is a robot"},
+    {"type": "emoji", "question": "Describe Monday morning"},
+    {"type": "emoji", "question": "The plot of a very bad movie"},
+    {"type": "emoji", "question": "Your autobiography"},
+    {"type": "drawing", "question": "Draw your boss as an animal"},
+    {"type": "drawing", "question": "Draw the invention nobody asked for"},
+    {"type": "drawing", "question": "Draw the final boss of Monday mornings"},
+    {"type": "drawing", "question": "Draw a new Olympic sport"}
+  ]
+}

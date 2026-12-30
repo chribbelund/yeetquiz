@@ -89,7 +89,8 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 // ---------- static frontend ----------
 
-app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'], maxAge: '1h' }));
+// Pages must match the server's events, so browsers revalidate (cheap 304s).
+app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'], maxAge: 0 }));
 // Short join link, handy for typing: /123456
 app.get('/:pin(\\d{6})', (req, res) => res.redirect(`/play?pin=${req.params.pin}`));
 
@@ -176,11 +177,18 @@ io.on('connection', (socket) => {
     ack(cb, g.join(socket, { name, playerId }));
   });
 
-  socket.on('player:answer', ({ choice } = {}, cb) => {
+  socket.on('player:answer', (data, cb) => {
     const ref = socket.data.player;
     const g = ref && games.get(ref.pin);
     if (!g) return ack(cb, { ok: false, error: 'Not in a game' });
-    ack(cb, g.answer(ref.id, choice));
+    ack(cb, g.answer(ref.id, data || {}));
+  });
+
+  socket.on('player:vote', (data, cb) => {
+    const ref = socket.data.player;
+    const g = ref && games.get(ref.pin);
+    if (!g) return ack(cb, { ok: false, error: 'Not in a game' });
+    ack(cb, g.vote(ref.id, data && data.entry));
   });
 
   socket.on('disconnect', () => {

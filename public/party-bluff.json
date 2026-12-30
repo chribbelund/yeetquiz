@@ -1,0 +1,16 @@
+{
+  "title": "Believe It or Not",
+  "mode": "party",
+  "game": "bluff",
+  "description": "Write a lie, spot the truth. 2 or more players.",
+  "questions": [
+    {"question": "What is the national animal of Scotland?", "answer": "The unicorn", "decoys": ["The red deer", "The wildcat"]},
+    {"question": "What shape is wombat poop?", "answer": "Cubes", "decoys": ["Stars", "Perfect spheres"]},
+    {"question": "What is a group of flamingos called?", "answer": "A flamboyance", "decoys": ["A parade", "A blush"]},
+    {"question": "What was the first item sold on the site that became eBay?", "answer": "A broken laser pointer", "decoys": ["A signed baseball", "A used toaster"]},
+    {"question": "What did Nintendo make when it was founded in 1889?", "answer": "Playing cards", "decoys": ["Wooden toys", "Umbrellas"]},
+    {"question": "What was Bubble Wrap originally meant to be?", "answer": "Wallpaper", "decoys": ["A mattress", "A raincoat"]},
+    {"question": "The designer of the Pringles can had some of his ashes buried in what?", "answer": "A Pringles can", "decoys": ["A golf bag", "A potato field"]},
+    {"question": "What was ketchup sold as in the 1830s?", "answer": "Medicine", "decoys": ["Paint", "Shoe polish"]}
+  ]
+}
