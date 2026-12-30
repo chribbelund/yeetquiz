@@ -4,40 +4,86 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1b1035">
+  <meta name="description" content="Host live quizzes and party games on a big screen. Players join on their phones with a QR code or PIN.">
   <title>YeetQuiz</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=5">
 </head>
-<body>
+<body class="home">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h3.500c5 0 5.500 10 10.500 10H21M3 17h3.500c1.700 0 2.900-1.200 3.800-2.700M13.200 9.700C14.100 8.200 15.300 7 17 7h4M18 4l3 3-3 3M18 14l3 3-3 3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  </svg>
+
   <header class="topbar">
     <a class="logo" href="/"><span class="mark">⚡</span><span>YeetQuiz</span></a>
     <span class="spacer"></span>
-    <a class="btn btn-ghost btn-sm" href="/play">Join a game</a>
+    <nav id="nav"></nav>
   </header>
 
-  <main class="container">
-    <section class="hero">
-      <div>
-        <h1>Quiz night,<br>on everyone's phone.</h1>
-        <p>Pick a quiz, put it on the big screen and let players scan the QR code to join. Fastest correct answers win.</p>
-      </div>
-      <form class="card join-box" id="joinForm">
-        <h2 style="margin:0">Join a game</h2>
-        <input id="pinInput" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="Game PIN" autocomplete="off" aria-label="Game PIN">
-        <button class="btn-primary btn-lg" type="submit">Enter</button>
-      </form>
-    </section>
-
-    <div class="section-head">
-      <h2>Quizzes</h2>
-      <span class="spacer"></span>
-      <input class="search" id="search" type="search" placeholder="Search…" aria-label="Search quizzes">
-      <button id="importBtn">⬆ Import JSON</button>
-      <a class="btn btn-primary" href="/edit">＋ New quiz</a>
+  <section class="hero container">
+    <div>
+      <h1>Quiz night,<br>on everyone's phone.</h1>
+      <p>Pick a quiz, put it on the big screen and let players scan the QR code to join. Fastest correct answers win.</p>
     </div>
-    <div class="quiz-grid" id="quizGrid"></div>
-    <div class="empty hidden" id="empty">No quizzes yet. Create one or import a JSON file.</div>
+    <form class="card join-box" id="joinForm">
+      <h2>Join a game</h2>
+      <label for="pinInput">Enter the 6-digit PIN from the big screen</label>
+      <div class="join-row">
+        <input id="pinInput" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" placeholder="000 000" autocomplete="off">
+        <button class="btn-dark" type="submit">Join</button>
+      </div>
+    </form>
+  </section>
+  <div class="answer-strip" aria-hidden="true"><i class="c0"></i><i class="c1"></i><i class="c2"></i><i class="c3"></i></div>
+
+  <main class="library">
+    <div class="container">
+      <div id="running"></div>
+
+      <section>
+        <div class="section-head">
+          <h2 id="siteTitle">Ready to play</h2>
+          <div class="head-actions"><button class="btn-primary" id="siteRandom" disabled><svg class="icon" aria-hidden="true"><use href="#i-shuffle"/></svg>Play random</button></div>
+        </div>
+        <div id="siteList"></div>
+      </section>
+
+      <section id="storeTeaser" class="hidden">
+        <div class="section-head">
+          <h2>Popular in the quiz store</h2>
+          <div class="head-actions"><a class="btn" href="/store">See all</a></div>
+        </div>
+        <div class="quiz-grid" id="storeGrid"></div>
+      </section>
+
+      <section id="mineSection">
+        <div class="section-head">
+          <h2 id="mineTitle">Make your own</h2>
+          <div class="head-actions">
+            <button id="importBtn"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Import</button>
+            <button id="partyBtn"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>New party game</button>
+            <a class="btn btn-dark" href="/edit"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>New quiz</a>
+            <button class="hidden" id="mineRandom" disabled><svg class="icon" aria-hidden="true"><use href="#i-shuffle"/></svg>Play random</button>
+          </div>
+        </div>
+        <p class="mine-note" id="mineNote">Hosting and playing need no account. <a href="/login">Sign in or create one</a> to make your own quizzes and share them.</p>
+        <div id="mineList" class="hidden"></div>
+      </section>
+    </div>
   </main>
+
+  <div class="modal-bg hidden" id="partyModal">
+    <div class="card modal">
+      <h2>Choose a party game</h2>
+      <div class="game-list" id="gameList"></div>
+      <div class="row"><span class="spacer"></span><button class="btn-ghost" id="partyCancel">Cancel</button></div>
+    </div>
+  </div>
 
   <div class="modal-bg hidden" id="importModal">
     <div class="card modal">
@@ -47,6 +93,7 @@
         <input type="file" id="importFile" accept="application/json,.json" style="flex:1;min-width:200px">
       </div>
       <textarea id="importText" rows="10" placeholder='{ "title": "My quiz", "questions": [ ... ] }'></textarea>
+      <p class="bad hidden" id="importError" role="alert" style="font-weight:700;margin:8px 0 0"></p>
       <details style="margin:10px 0">
         <summary style="cursor:pointer;font-weight:800">JSON format</summary>
 <pre>{
@@ -62,12 +109,19 @@
       "answers": ["Rome", "Paris", "Oslo", "Bern"], // 2-6 answers
       "correct": 1                       // index from 0, or [0, 2] for several
     },
-    { "question": "The sky is blue.", "type": "truefalse", "correct": true }
+    { "question": "The sky is blue.", "type": "truefalse", "correct": true },
+
+    // no right answer: players write or draw, then vote for a favourite
+    { "question": "The worst thing to say at a wedding", "type": "freetext" },
+    { "question": "Draw a cat with a secret", "type": "drawing" }
+    // also: "fillblank" (with ___ in the text), "acronym", "triple", "emoji"
   ]
 }</pre>
         <p style="color:var(--muted);font-size:14px">Answers can also be objects: <code>{"text": "Paris", "correct": true}</code>. <a href="/example-quiz.json" download>Download an example</a>.</p>
+        <p style="color:var(--muted);font-size:14px">For a party game, add <code>"mode": "party"</code> and <code>"game"</code> next to the title. Examples to download: <a href="/party-game.json" download>duel</a>, <a href="/party-bluff.json" download>bluff</a>, <a href="/party-sketchy.json" download>sketch</a>, <a href="/party-likely.json" download>likely</a>.</p>
       </details>
       <div class="row">
+        <label class="check-row hidden" id="importSiteRow" style="margin:0"><input type="checkbox" id="importSite">Site-wide, for everyone</label>
         <span class="spacer"></span>
         <button class="btn-ghost" id="importCancel" style="color:var(--ink)">Cancel</button>
         <button class="btn-primary" id="importGo">Import</button>
@@ -75,72 +129,72 @@
     </div>
   </div>
 
-  <script src="/js/common.js"></script>
+  <script src="/js/common.js?v=3"></script>
+  <script src="/js/account.js?v=4"></script>
+  <script src="/js/quiz-list.js"></script>
+  <script src="/js/host-games.js"></script>
   <script>
   'use strict';
-  let quizzes = [];
-
   $('#joinForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const pin = $('#pinInput').value.replace(/\D/g, '');
     location.href = pin ? `/play?pin=${pin}` : '/play';
   });
 
-  function render() {
-    const term = $('#search').value.trim().toLowerCase();
-    const list = quizzes.filter((q) => !term || q.title.toLowerCase().includes(term) || (q.description || '').toLowerCase().includes(term));
-    $('#empty').classList.toggle('hidden', list.length > 0);
-    if (!quizzes.length) $('#empty').textContent = 'No quizzes yet. Create one or import a JSON file.';
-    else if (!list.length) $('#empty').textContent = 'No quizzes match your search.';
-    $('#quizGrid').innerHTML = list.map((q) => `
-      <article class="quiz-card">
-        <div class="cover">${q.coverImage ? `<img src="${esc(q.coverImage)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.nextElementSibling.hidden=false;this.remove()">` : ''}<span ${q.coverImage ? 'hidden' : ''}>${esc(q.title.slice(0, 1).toUpperCase())}</span></div>
-        <div class="body">
-          <h3>${esc(q.title)}</h3>
-          <div class="meta">${q.questionCount} question${q.questionCount === 1 ? '' : 's'}</div>
-          ${q.description ? `<p class="desc">${esc(q.description)}</p>` : ''}
-        </div>
-        <div class="actions">
-          <a class="btn btn-primary" href="/host?quiz=${encodeURIComponent(q.id)}">▶ Host</a>
-          <a class="btn btn-sm btn-dark" href="/edit?id=${encodeURIComponent(q.id)}" title="Edit">✎</a>
-          <button class="btn-sm" data-export="${esc(q.id)}" title="Export JSON">⬇</button>
-          <button class="btn-sm" data-delete="${esc(q.id)}" title="Delete">🗑</button>
-        </div>
-      </article>`).join('');
-  }
+  const siteList = quizList($('#siteList'), {
+    title: $('#siteTitle'), randomBtn: $('#siteRandom'), emptyHtml: '<p>No site-wide quizzes yet.</p>', changed: load,
+  });
+  const storeGrid = quizGrid($('#storeGrid'), load);
+  let mineList = null; // made once we know that someone is signed in
 
   async function load() {
+    const { user } = await me;
     try {
-      quizzes = await api('/api/quizzes');
-      render();
-    } catch (e) { toast(e.message, true); }
+      const [site, store, mine] = await Promise.all([api('/api/quizzes'), api('/api/store'), user ? api('/api/my/quizzes') : []]);
+      siteList.show(site);
+      const others = store.quizzes.filter((q) => !q.mine).slice(0, 4);
+      $('#storeTeaser').classList.toggle('hidden', !others.length);
+      storeGrid.show(others);
+      if (mineList) mineList.show(mine);
+    } catch (e) {
+      toast(e.message, true);
+      siteList.failed(load);
+      mineList?.failed(load);
+    }
   }
-
-  $('#search').addEventListener('input', render);
-
-  $('#quizGrid').addEventListener('click', async (e) => {
-    const ex = e.target.closest('[data-export]');
-    const del = e.target.closest('[data-delete]');
-    if (ex) {
-      try {
-        const q = await api(`/api/quizzes/${ex.dataset.export}`);
-        downloadJson(`${slug(q.title)}.json`, exportable(q));
-      } catch (err) { toast(err.message, true); }
-    }
-    if (del) {
-      const q = quizzes.find((x) => x.id === del.dataset.delete);
-      if (!q || !confirm(`Delete "${q.title}"? This cannot be undone.`)) return;
-      try {
-        await api(`/api/quizzes/${q.id}`, { method: 'DELETE' });
-        toast('Quiz deleted');
-        load();
-      } catch (err) { toast(err.message, true); }
-    }
+  me.then(({ user }) => {
+    $('#importSiteRow').classList.toggle('hidden', !user?.admin);
+    if (!user) return;
+    $('#running').after($('#mineSection')); // your own come first
+    $('#mineTitle').textContent = 'My quizzes';
+    $('#mineNote').classList.add('hidden');
+    $('#mineList').classList.remove('hidden');
+    $('#mineRandom').classList.remove('hidden');
+    mineList = quizList($('#mineList'), {
+      prefix: 'my-', title: $('#mineTitle'), randomBtn: $('#mineRandom'), changed: load,
+      emptyHtml: '<p>You have no quizzes yet. Make one, import a JSON file or copy one from below.</p>',
+    });
   });
+
+  // ----- party games -----
+  const partyModal = $('#partyModal');
+  $('#gameList').innerHTML = Object.entries(PARTY_GAMES).map(([id, g]) => `
+    <a href="/edit?mode=party&game=${id}"><span class="ico">${g.icon}</span><span><b>${g.name}</b><small>${g.about} ${g.players}+ players.</small></span></a>`).join('');
+  $('#partyBtn').addEventListener('click', () => { partyModal.classList.remove('hidden'); $('#gameList a').focus(); });
+  $('#partyCancel').addEventListener('click', () => partyModal.classList.add('hidden'));
+  partyModal.addEventListener('click', (e) => { if (e.target === partyModal) partyModal.classList.add('hidden'); });
 
   // ----- import -----
   const modal = $('#importModal');
-  $('#importBtn').addEventListener('click', () => { modal.classList.remove('hidden'); });
+  function showImportError(message) {
+    $('#importError').textContent = message;
+    $('#importError').classList.toggle('hidden', !message);
+  }
+  async function openImport() {
+    if (!(await me).user) location.href = loginUrl();
+    else { showImportError(''); modal.classList.remove('hidden'); $('#importFile').focus(); }
+  }
+  $('#importBtn').addEventListener('click', openImport);
   $('#importCancel').addEventListener('click', () => modal.classList.add('hidden'));
   modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.add('hidden'); });
   $('#importFile').addEventListener('change', async (e) => {
@@ -149,16 +203,23 @@
   });
   $('#importGo').addEventListener('click', async () => {
     let data;
-    try { data = JSON.parse($('#importText').value); } catch (_) { return toast('That is not valid JSON.', true); }
+    showImportError('');
+    try { data = JSON.parse($('#importText').value); } catch (_) { showImportError('That is not valid JSON. Check for missing commas or quotes.'); return; }
+    $('#importGo').disabled = true;
     try {
-      const res = await api('/api/quizzes', { method: 'POST', body: data });
+      const res = await api(`/api/quizzes${$('#importSite').checked ? '?site=1' : ''}`, { method: 'POST', body: data });
       const n = Array.isArray(res) ? res.length : 1;
       toast(`Imported ${n} quiz${n === 1 ? '' : 'zes'}`);
       modal.classList.add('hidden');
       $('#importText').value = '';
       $('#importFile').value = '';
       load();
-    } catch (err) { toast(err.message, true); }
+    } catch (err) { showImportError(err.message); }
+    $('#importGo').disabled = false;
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') $$('.modal-bg').forEach((m) => m.classList.add('hidden'));
   });
 
   // Drag a .json file anywhere onto the page to import it.
@@ -168,10 +229,28 @@
     const f = e.dataTransfer.files[0];
     if (!f) return;
     $('#importText').value = await f.text();
-    modal.classList.remove('hidden');
+    openImport();
   });
 
+  // Games started from this browser that are still going.
+  async function showRunning() {
+    const cards = await Promise.all(hostGames.all().map(async ({ pin }) => {
+      const res = await fetch(`/api/games/${pin}`).catch(() => null);
+      if (res && res.status === 404) hostGames.remove(pin);
+      if (!res || !res.ok) return '';
+      const g = await res.json();
+      return g.state === 'podium' ? '' : `
+        <div class="card row running">
+          <div style="flex:1;min-width:200px"><b>Your game is still running</b><br>${esc(g.title)} · PIN ${esc(g.pin)}</div>
+          <a class="btn btn-primary" href="/host?pin=${esc(g.pin)}">Return to game</a>
+        </div>`;
+    }));
+    $('#running').innerHTML = cards.join('');
+  }
+
   load();
+  // pageshow also fires when the back button restores this page
+  window.addEventListener('pageshow', showRunning);
   </script>
 </body>
 </html>

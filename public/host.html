@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#1b1035">
   <title>Host · YeetQuiz</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=5">
 </head>
 <body>
   <div class="stage">
@@ -19,23 +19,40 @@
       <button class="btn-sm btn-ghost hidden" id="endBtn">End game</button>
       <button class="btn-sm btn-ghost hidden" id="muteBtn"></button>
     </div>
+    <div id="offline" class="hidden" role="alert" style="position:sticky;top:0;z-index:20;background:#f5b301;color:var(--ink);padding:10px 16px;font-weight:800;text-align:center">Connection lost. Reconnecting… Players stay in the game.</div>
     <div class="stage-main" id="view"><div class="spinner"></div></div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/js/common.js"></script>
+  <script src="/js/common.js?v=3"></script>
+  <script src="/js/draw.js?v=3"></script>
+  <script src="/js/host-games.js"></script>
   <script>
   'use strict';
   const view = $('#view');
   const params = new URLSearchParams(location.search);
-  const quizId = params.get('quiz');
+  let wantedPin = params.get('pin');
+  const quizId = params.get('quiz') || hostGames.all().find((g) => g.pin === wantedPin)?.quizId;
   const socket = io({ transports: ['websocket', 'polling'], autoConnect: false });
-  let game = null; // { pin, hostToken }
+  let game = null; // { pin, hostToken, quizId }
   let stopTimer = null;
+  let stopDeal = null;
   let publicUrl = '';
+  let partyGame = null; // PARTY_GAMES entry when hosting a party game
+  let minPlayers = 1;
+  let hasVoice = false; // the server can read questions aloud
   const seenPlayers = new Set();
 
   const SESSION_KEY = 'yeetquiz:host';
+  // Tells the server whether it's this tab coming back or another one taking over.
+  const TAB_KEY = 'yeetquiz:host-tab';
+  const tab = sessionStorage.getItem(TAB_KEY) || Math.random().toString(36).slice(2);
+  sessionStorage.setItem(TAB_KEY, tab);
+
+  function clearRunning() {
+    if (stopTimer) { stopTimer(); stopTimer = null; }
+    if (stopDeal) { stopDeal(); stopDeal = null; }
+  }
 
   // ---------- reading questions aloud (this screen only) ----------
 
@@ -60,8 +77,11 @@
   async function playSpeech(wav) {
     stopSpeech();
     const id = speakId;
-    if (muted || !audioCtx || audioCtx.state !== 'running') return;
+    if (muted || !audioCtx) return;
     try {
+      // Right after the first click, some browsers need a moment to start the sound.
+      if (audioCtx.state !== 'running') await Promise.race([audioCtx.resume(), new Promise((r) => { setTimeout(r, 1000); })]);
+      if (audioCtx.state !== 'running') return;
       const buffer = await audioCtx.decodeAudioData(wav);
       if (id !== speakId) return; // muted or moved on while decoding
       speaking = audioCtx.createBufferSource();
@@ -69,6 +89,12 @@
       speaking.connect(audioCtx.destination);
       speaking.start();
     } catch (e) { console.warn('Could not play the question', e); }
+  }
+
+  // After (re)connecting. Before the first click no sound can play, so then
+  // don't make everyone wait for a question that nobody hears.
+  function syncVoice() {
+    emit('host:voice', { on: !muted, speak: audioCtx?.state === 'running' });
   }
 
   function renderMute() {
@@ -79,7 +105,7 @@
   }
 
   function setView(html) {
-    if (stopTimer) { stopTimer(); stopTimer = null; }
+    clearRunning();
     view.innerHTML = html;
   }
 
@@ -90,6 +116,15 @@
 
   function emit(ev, data) {
     return new Promise((resolve) => socket.emit(ev, data || {}, (res) => resolve(res || {})));
+  }
+
+  // An open dialog blocks the page and can cost us the connection. The command
+  // then arrives on a new one before we have resumed, so resume and repeat it.
+  async function command(ev, data) {
+    const res = await emit(ev, data);
+    if (res.error !== 'Not hosting' || !game) return res;
+    await emit('host:resume', { ...game, tab });
+    return emit(ev, data);
   }
 
   // ---------- screens ----------
@@ -117,6 +152,7 @@
           </div>
           <h2 class="big-title" style="font-size:28px" id="playerCount"></h2>
           <div class="players" id="players"></div>
+          ${partyGame ? `<p class="muted" style="font-weight:800;margin:0;max-width:760px">${partyGame.icon} ${partyGame.name}: ${partyGame.about}<br>You need at least ${minPlayers} players.</p>` : ''}
           <p class="muted" style="font-size:14px">Click a name to remove that player.</p>
         </div>`);
       $('#startBtn').addEventListener('click', async () => {
@@ -129,14 +165,16 @@
       });
       $('#players').addEventListener('click', (e) => {
         const chip = e.target.closest('[data-id]');
-        if (chip && confirm(`Remove ${chip.textContent}?`)) emit('host:kick', { playerId: chip.dataset.id });
+        if (chip && confirm(`Remove ${chip.textContent}?`)) command('host:kick', { playerId: chip.dataset.id });
       });
     }
-    $('#playerCount').textContent = players.length ? `${players.length} player${players.length === 1 ? '' : 's'}` : 'Waiting for players…';
+    const here = players.filter((p) => p.connected).length;
+    const away = players.length - here;
+    $('#playerCount').textContent = players.length ? `${plural(here, 'player')}${away ? ` · ${away} away` : ''}` : 'Waiting for players…';
     // only freshly joined players get the pop-in animation
     $('#players').innerHTML = players.map((p) => `<span class="player-chip ${p.connected ? '' : 'off'}" ${seenPlayers.has(p.id) ? 'style="animation:none"' : ''} data-id="${esc(p.id)}">${esc(p.name)}</span>`).join('');
     players.forEach((p) => seenPlayers.add(p.id));
-    $('#startBtn').disabled = players.length === 0;
+    $('#startBtn').disabled = here < minPlayers;
     $('#lockBtn').textContent = locked ? '🔒 Locked' : '🔓 Open';
     $('#lockBtn').dataset.locked = locked ? '1' : '0';
   }
@@ -146,7 +184,18 @@
   }
   function bindNext() {
     const b = $('#nextBtn');
-    if (b) b.addEventListener('click', () => { b.disabled = true; emit('host:next'); });
+    if (b) b.addEventListener('click', () => { b.disabled = true; stopSpeech(); emit('host:next', { turn: b.dataset.turn }); });
+  }
+  // Skip sits in the same place on the screens before and during a question, but
+  // ends the question once it is open. Ignore the second half of a double click,
+  // and say which screen it belongs to.
+  let armTimer;
+  function armNext(turn) {
+    const b = $('#nextBtn');
+    b.dataset.turn = turn;
+    b.disabled = true;
+    clearTimeout(armTimer);
+    armTimer = setTimeout(() => { b.disabled = false; }, 600);
   }
 
   function progress(d) {
@@ -158,16 +207,26 @@
     return p === 2 ? '<span class="pill">✨ Double points</span>' : p === 0 ? '<span class="pill">No points</span>' : '';
   }
 
+  // The question pops in word by word, always done within about a second.
+  function words(text) {
+    const list = text.split(/\s+/).filter(Boolean);
+    const step = Math.min(0.09, 1 / list.length);
+    return list.map((w, i) => `<span class="word" style="animation-delay:${(i * step).toFixed(3)}s">${esc(w)}</span>`).join(' ');
+  }
+
   function showIntro(d) {
     stopSpeech();
     progress(d);
+    preload(d.image);
     setView(`
       <div class="pill">Question ${d.index + 1} of ${d.total}</div>
+      ${CREATIVE[d.type] ? `<div class="pill">${CREATIVE[d.type].icon} ${CREATIVE[d.type].label}, then vote</div>` : ''}
       ${pointsLabel(d.points)}
-      <h1 class="big-title">${esc(d.question)}</h1>
+      <h1 class="big-title">${words(d.question)}</h1>
       <div class="progress-bar" style="max-width:600px"><div id="introBar"></div></div>
       ${nextButton('Skip')}`);
     bindNext();
+    $('#nextBtn').dataset.turn = d.turn;
     introTime(d);
   }
 
@@ -194,20 +253,13 @@
     }).join('')}</div>`;
   }
 
-  function showQuestion(d) {
-    stopSpeech();
-    progress(d);
-    setView(`
-      <div class="q-text">${esc(d.question)}</div>
-      <div class="row" style="justify-content:center;gap:24px;width:100%">
-        <div class="timer-ring" id="timer"><span id="timerNum">${d.timeLimit}</span></div>
-        ${d.image ? `<img class="q-image" src="${esc(d.image)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
-        <div style="text-align:center"><div style="font-size:44px;font-weight:900" id="answeredNum">${d.answered || 0}</div><div class="muted" style="font-weight:800">answers</div></div>
-      </div>
-      ${d.multi ? '<div class="pill">More than one answer is correct</div>' : ''}
-      ${answersHtml(d, false)}
-      ${nextButton('Skip')}`);
-    bindNext();
+  function timerHtml(d) {
+    return `<div class="timer-ring" id="timer"><span id="timerNum">${d.timeLimit}</span></div>`;
+  }
+  function countHtml(n, label) {
+    return `<div style="text-align:center"><div style="font-size:44px;font-weight:900" id="answeredNum">${n || 0}</div><div class="muted" style="font-weight:800">${label}</div></div>`;
+  }
+  function runTimer(d) {
     const ring = $('#timer');
     const total = d.timeLimit * 1000;
     stopTimer = countdown(d.endsAt, d.serverNow, (left) => {
@@ -216,7 +268,227 @@
     });
   }
 
+  // The answer-dealing animation and the live question share this screen, so
+  // nothing jumps when the clock starts.
+  function questionScreen(d) {
+    progress(d);
+    const creative = CREATIVE[d.type];
+    setView(`
+      <div id="qScreen" class="q-screen" data-index="${d.index}">
+        <div class="q-text">${esc(d.question)}</div>
+        <div class="row" style="justify-content:center;gap:24px;width:100%">
+          <div class="live">${timerHtml(d)}</div>
+          ${d.image ? `<img class="q-image" src="${esc(d.image)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+          <div class="live">${countHtml(d.answered, 'answers')}</div>
+        </div>
+        ${d.multi ? '<div class="pill">More than one answer is correct</div>' : ''}
+        ${creative ? `<div class="creative-todo"><span>${creative.icon}</span>${creative.todo}</div>` : answersHtml(d, false)}
+        ${nextButton(creative ? 'Go to voting →' : 'Skip')}
+      </div>`);
+    bindNext();
+    // Reuse the image loaded during the intro so the layout is final right away.
+    const img = $('.q-image');
+    if (img && preloaded && preloaded.complete && preloaded.naturalWidth && preloaded.getAttribute('src') === d.image) {
+      preloaded.className = 'q-image';
+      img.replaceWith(preloaded);
+    }
+  }
+
+  let preloaded = null;
+  function preload(src) {
+    preloaded = null;
+    if (!src) return;
+    preloaded = new Image();
+    preloaded.alt = '';
+    preloaded.referrerPolicy = 'no-referrer';
+    preloaded.src = src;
+  }
+
+  // Question flies up, then each answer slams into the middle of the screen,
+  // hangs there long enough to read, and drops into its slot.
+  function showDealing(d) {
+    questionScreen(d);
+    armNext(d.turn);
+    $('#qScreen').classList.add('dealing');
+    const anims = [];
+    const fx = document.createElement('div');
+    fx.className = 'deal-fx';
+    document.body.appendChild(fx);
+    stopDeal = () => { anims.forEach((a) => a.cancel()); fx.remove(); };
+
+    // Starting partway in (host reloaded) just seeks every animation forward.
+    const play = (el, frames, delay, duration, easing = 'linear', fill = 'none') => {
+      const a = el.animate(frames, { delay, duration, easing, fill });
+      a.currentTime = d.elapsedMs;
+      anims.push(a);
+    };
+
+    const cards = $$('#qScreen .answer');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      cards.forEach((el, i) => play(el, [{ opacity: 0 }, { opacity: 1 }], d.leadMs + i * d.stepMs, 300, 'linear', 'backwards'));
+      return;
+    }
+
+    const qBox = $('#qScreen .q-text');
+    const qr = qBox.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth;
+    const vh = window.innerHeight;
+    play(qBox, [
+      { transform: `translateY(${vh / 2 - (qr.top + qr.height / 2)}px) scale(.9)`, opacity: 0 },
+      { transform: `translateY(${vh / 2 - (qr.top + qr.height / 2)}px) scale(1.06)`, opacity: 1, offset: 0.35 },
+      { transform: 'none', opacity: 1 },
+    ], 0, d.leadMs * 0.85, 'cubic-bezier(.5,0,.2,1)');
+
+    // Middle of the space below the question, so the question stays readable.
+    const top = Math.min(qr.bottom, vh * 0.6);
+    const cx = vw / 2;
+    const cy = (top + vh) / 2;
+    const HIT = 0.14; // fraction of a step at which the card lands
+
+    cards.forEach((el, i) => {
+      const r = el.getBoundingClientRect();
+      const at = `translate(${cx - (r.left + r.width / 2)}px, ${cy - (r.top + r.height / 2)}px)`;
+      const s = Math.max(1, Math.min(1.7, (vw * 0.88) / r.width, ((vh - top) * 0.8) / r.height));
+      const tilt = i % 2 ? 4 : -4;
+      const start = d.leadMs + i * d.stepMs;
+      play(el, [
+        { offset: 0, transform: `${at} scale(${s * 2.6}) rotate(${tilt * 5}deg)`, opacity: 0, zIndex: 20, easing: 'cubic-bezier(.5,0,.9,.5)' },
+        { offset: HIT, transform: `${at} scale(${s * 0.9}) rotate(${tilt}deg)`, opacity: 1, zIndex: 20, easing: 'ease-out' },
+        { offset: 0.22, transform: `${at} scale(${s * 1.07}) rotate(${tilt * 1.3}deg)`, opacity: 1, zIndex: 20, easing: 'ease-in-out' },
+        { offset: 0.3, transform: `${at} scale(${s}) rotate(${tilt}deg)`, opacity: 1, zIndex: 20, easing: 'linear' },
+        { offset: 0.72, transform: `${at} scale(${s * 1.04}) rotate(${tilt * 0.4}deg)`, opacity: 1, zIndex: 20, easing: 'cubic-bezier(.6,-.25,.4,1)' },
+        { offset: 0.93, transform: 'translate(0px, 0px) scale(1.05, .92) rotate(0deg)', opacity: 1, zIndex: 20, easing: 'ease-out' },
+        { offset: 1, transform: 'translate(0px, 0px) scale(1) rotate(0deg)', opacity: 1, zIndex: 20 },
+      ], start, d.stepMs, 'linear', 'backwards');
+
+      // impact: screen shake, shockwave and flying bits in the answer's colour
+      const hit = start + d.stepMs * HIT;
+      play(view, [[0, 0], [-9, 6], [8, -6], [-5, -3], [3, 2], [0, 0]].map(([x, y]) => ({ transform: `translate(${x}px, ${y}px)` })), hit, 320);
+      const piece = (cls) => {
+        const p = document.createElement('i');
+        p.className = `${cls} c${i}`;
+        p.style.left = `${cx}px`;
+        p.style.top = `${cy}px`;
+        fx.appendChild(p);
+        return p;
+      };
+      play(piece('ring'), [
+        { transform: 'translate(-50%, -50%) scale(.2)', opacity: 0.55 },
+        { transform: 'translate(-50%, -50%) scale(1)', opacity: 0 },
+      ], hit, 600, 'cubic-bezier(.1,.7,.3,1)');
+      for (let k = 0; k < 22; k++) {
+        const ang = (k / 22) * Math.PI * 2 + Math.random() * 0.3;
+        const dist = 0.28 + Math.random() * 0.24;
+        const x = Math.cos(ang) * vw * dist;
+        const y = Math.sin(ang) * vh * dist;
+        play(piece('bit'), [
+          { transform: 'translate(0px, 0px) rotate(0deg) scale(1.4)', opacity: 1 },
+          { transform: `translate(${x}px, ${y}px) rotate(${Math.random() * 720 - 360}deg) scale(.3)`, opacity: 0 },
+        ], hit, 650 + Math.random() * 300, 'cubic-bezier(.1,.7,.4,1)');
+      }
+    });
+  }
+
+  function showQuestion(d) {
+    const dealt = $('#qScreen');
+    if (dealt && dealt.dataset.index === String(d.index)) {
+      // Already on screen: stop the animation and bring in the clock.
+      clearRunning();
+      dealt.classList.remove('dealing');
+      $('#answeredNum').textContent = d.answered || 0;
+    } else {
+      questionScreen(d);
+    }
+    armNext(d.turn);
+    runTimer(d);
+  }
+
+  // Answers written or drawn by the players, before and after the vote.
+  function entryHtml(e, d) {
+    return e.drawing ? answerHtml(e, d) : `<div class="entry-text">${answerHtml(e, d)}</div>`;
+  }
+  function entriesHtml(d, foot) {
+    return `<div class="entries ${d.type} ${d.layout || ''}">${d.entries.map((e, i) => `
+      ${d.layout === 'duel' && i ? '<div class="vs">VS</div>' : ''}
+      <div class="entry ${e.win || e.favourite ? 'win' : ''}">${entryHtml(e, d)}${foot ? foot(e) : ''}</div>`).join('')}</div>`;
+  }
+  // Question, and the picture or drawing that goes with it.
+  function topicHtml(d) {
+    return `
+      ${d.question ? `<div class="q-text">${esc(d.question)}</div>` : ''}
+      ${d.image ? `<img class="q-image" src="${esc(d.image)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+      ${d.drawing ? `<div class="exhibit">${drawingSvg(d.drawing)}</div>` : ''}`;
+  }
+
+  function showVote(d) {
+    stopSpeech();
+    progress(d);
+    setView(`
+      ${topicHtml(d)}
+      <div class="row" style="justify-content:center;gap:24px;width:100%">
+        ${timerHtml(d)}
+        <h1 class="big-title">${esc(d.title || 'Vote for your favourite!')}</h1>
+        ${countHtml(d.voted, 'votes')}
+      </div>
+      ${entriesHtml(d)}
+      ${nextButton('Show results')}`);
+    bindNext();
+    runTimer(d);
+  }
+
+  function showVoteReveal(d) {
+    progress(d);
+    setView(`
+      <div class="q-text">${esc(d.question)}</div>
+      ${d.entries.length ? entriesHtml(d, (e) => `
+        <div class="entry-foot">
+          <span class="who">${e.favourite ? '👑 ' : ''}${esc(e.name)}</span>
+          <span>${plural(e.votes, 'vote')}${e.points ? ` · +${e.points.toLocaleString()}` : ''}</span>
+        </div>`) : '<h1 class="big-title">Nobody answered 🦗</h1>'}
+      ${nextButton(d.isLast ? 'Final results 🏆' : 'Leaderboard →')}`);
+    bindNext();
+  }
+
+  // ---------- party games ----------
+
+  function showPartyIntro(d) {
+    progress(d);
+    setView(`
+      <div style="font-size:110px;line-height:1">${d.icon}</div>
+      <h1 class="big-title">${esc(d.title)}</h1>
+      <p class="intro-text">${esc(d.text)}</p>
+      ${nextButton('Go →')}`);
+    bindNext();
+  }
+
+  function showPartyWrite(d) {
+    progress(d);
+    setView(`
+      ${topicHtml(d)}
+      <div class="row" style="justify-content:center;gap:24px;width:100%">
+        ${timerHtml(d)}
+        ${countHtml(d.answered, `of ${d.writers} done`)}
+      </div>
+      <div class="creative-todo">${d.drawing ? '' : `<span>${d.icon}</span>`}${esc(d.title)}</div>
+      ${nextButton('Skip the wait →')}`);
+    bindNext();
+    runTimer(d);
+  }
+
+  function showPartyResult(d) {
+    progress(d);
+    setView(`
+      ${topicHtml(d)}
+      ${d.title ? `<h1 class="big-title">${esc(d.title)}</h1>` : ''}
+      ${entriesHtml(d, (e) => `
+        ${e.badge ? `<div class="knockout">${esc(e.badge)}</div>` : ''}
+        <div class="entry-foot"><span class="who">${e.name && e.win && d.layout === 'duel' ? '👑 ' : ''}${esc(e.name)}</span><span>${esc(e.note)}</span></div>`)}
+      ${nextButton(esc(d.next))}`);
+    bindNext();
+  }
+
   function showReveal(d) {
+    stopSpeech();
     progress(d);
     const max = Math.max(1, ...d.counts);
     setView(`
@@ -243,38 +515,38 @@
       <h1 class="big-title">Leaderboard</h1>
       <div class="board">
         ${d.top.map((p, i) => `
-          <div class="board-row" style="animation-delay:${i * 0.08}s">
+          <div class="board-row r${p.rank}" style="animation-delay:${i * 0.08}s">
             <span class="rank">${p.rank}</span>
             <span class="name">${esc(p.name)} ${p.streak >= 3 ? `<span class="streak">🔥${p.streak}</span>` : ''}</span>
             <span>${p.score.toLocaleString()}</span>
           </div>`).join('')}
       </div>
       ${d.playerCount > 5 ? `<div class="muted">+ ${d.playerCount - 5} more players</div>` : ''}
-      ${nextButton('Next question →')}`);
+      ${nextButton(partyGame ? 'Continue →' : 'Next question →')}`);
     bindNext();
   }
 
   function showPodium(d) {
     $('#progressPill').classList.add('hidden');
-    const [a, b, c] = d.top;
-    const place = (p, n) => (p ? `
-      <div class="place p${n}">
+    const [a, b, c] = d.board;
+    const place = (p) => (p ? `
+      <div class="place p${p.rank}">
         <div class="who">${esc(p.name)}</div>
         <div class="pts">${p.score.toLocaleString()} pts</div>
-        <div class="block">${n}</div>
+        <div class="block">${p.rank}</div>
       </div>` : '<div class="place"></div>');
     setView(`
       <h1 class="big-title">🏆 Final results</h1>
-      <div class="podium">${place(b, 2)}${place(a, 1)}${place(c, 3)}</div>
-      ${d.top.length > 3 ? `<div class="board" style="max-width:560px">${d.top.slice(3).map((p) => `
-        <div class="board-row" style="font-size:18px;padding:10px 14px"><span class="rank" style="width:34px;height:34px;font-size:16px">${p.rank}</span><span class="name">${esc(p.name)}</span><span>${p.score.toLocaleString()}</span></div>`).join('')}</div>` : ''}
+      <div class="podium">${place(b)}${place(a)}${place(c)}</div>
+      <h2 style="margin:10px 0 0">Scoreboard · ${plural(d.board.length, 'player')}</h2>
+      ${scoreboardHtml(d)}
       <div class="row" style="justify-content:center">
         <a class="btn btn-primary btn-lg" href="/host?quiz=${encodeURIComponent(quizId || '')}" id="againBtn">Play again</a>
         <a class="btn btn-lg" href="/" id="homeBtn">Back to quizzes</a>
       </div>`);
     setTimeout(() => confetti(), 1500);
-    $('#againBtn').addEventListener('click', () => { emit('host:end'); sessionStorage.removeItem(SESSION_KEY); });
-    $('#homeBtn').addEventListener('click', () => { emit('host:end'); sessionStorage.removeItem(SESSION_KEY); });
+    $('#againBtn').addEventListener('click', () => { emit('host:end'); forget(game.pin); });
+    $('#homeBtn').addEventListener('click', () => { emit('host:end'); forget(game.pin); });
     if (!quizId) $('#againBtn').classList.add('hidden');
   }
 
@@ -288,54 +560,132 @@
   socket.on('game:intro', showIntro);
   socket.on('game:introTime', introTime);
   socket.on('game:speak', (d) => playSpeech(d.wav));
+  socket.on('game:dealing', showDealing);
   socket.on('game:question', showQuestion);
   socket.on('game:answered', (d) => { const el = $('#answeredNum'); if (el) el.textContent = d.answered; });
   socket.on('game:reveal', showReveal);
+  socket.on('game:vote', showVote);
+  socket.on('game:votereveal', showVoteReveal);
+  socket.on('party:intro', showPartyIntro);
+  socket.on('party:write', showPartyWrite);
+  socket.on('party:result', showPartyResult);
   socket.on('game:leaderboard', showLeaderboard);
   socket.on('game:podium', showPodium);
-  socket.on('game:ended', () => { stopSpeech(); sessionStorage.removeItem(SESSION_KEY); });
-  socket.on('host:replaced', () => { stopSpeech(); showError('This game was opened in another tab.'); });
+  socket.on('game:ended', () => { stopSpeech(); forget(game?.pin); });
+  socket.on('host:replaced', replaced);
+
+  // Another tab hosts the game now. Let go of it completely, or this tab would
+  // take it back on its next reconnect or reload.
+  function replaced() {
+    stopSpeech();
+    game = null;
+    sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(TAB_KEY);
+    socket.disconnect();
+    $('#endBtn').classList.add('hidden');
+    $('#muteBtn').classList.add('hidden');
+    showError('This game was opened in another tab.');
+  }
 
   function onGame(res) {
-    emit('host:voice', { on: !muted });
+    syncVoice();
     $('#pinPill').textContent = `PIN ${game.pin}`;
     $('#pinPill').classList.remove('hidden');
     $('#endBtn').classList.remove('hidden');
+    partyGame = PARTY_GAMES[res.state.game] || null;
+    minPlayers = res.state.minPlayers;
+    $('#muteBtn').classList.toggle('hidden', !hasVoice || !!partyGame); // party games are not read aloud
     if (res.state.state === 'lobby') showLobby(res.state.players, res.state.locked);
   }
 
-  async function connect() {
-    // Reconnect to an existing game after a reload or network blip.
-    const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
-    if (saved && (!quizId || saved.quizId === quizId)) {
-      const res = await emit('host:resume', saved);
-      if (res.ok) { game = saved; return onGame(res); }
-      sessionStorage.removeItem(SESSION_KEY);
-    }
-    if (game) return; // already hosting but resume failed -> game is gone
-    if (!quizId) return showError('No quiz selected.');
-    const res = await emit('host:create', { quizId, voice: !muted });
+  function remember(g) {
+    game = g;
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(g));
+    hostGames.add(g);
+  }
+  function forget(pin) {
+    sessionStorage.removeItem(SESSION_KEY);
+    if (pin) hostGames.remove(pin);
+  }
+
+  async function resume(saved, takeOver) {
+    const res = await emit('host:resume', { pin: saved.pin, hostToken: saved.hostToken, tab, takeOver });
+    if (res.ok) { remember(saved); onGame(res); }
+    else if (!res.busy) forget(saved.pin);
+    return res;
+  }
+
+  async function createGame() {
+    const res = await emit('host:create', { quizId, tab, voice: !muted });
     if (!res.ok) return showError(res.error || 'Could not create game');
-    game = { pin: res.pin, hostToken: res.hostToken, quizId };
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(game));
+    remember({ pin: res.pin, hostToken: res.hostToken, quizId });
+    // a reload must look for this game, not the PIN we came here with
+    wantedPin = null;
+    history.replaceState(null, '', `/host?quiz=${encodeURIComponent(quizId)}`);
     onGame(res);
   }
 
-  socket.on('connect', async () => {
-    if (game) {
-      const res = await emit('host:resume', game);
-      if (!res.ok) { sessionStorage.removeItem(SESSION_KEY); showError('This game has ended.'); }
-      else emit('host:voice', { on: !muted });
-      if (res.ok && res.state.state === 'lobby') { $('#lobby')?.remove(); showLobby(res.state.players, res.state.locked); }
-      return;
+  // Get back into a running game after a reload or a closed tab, or start one.
+  async function connect() {
+    const wanted = (g) => (wantedPin ? g.pin === wantedPin : !quizId || g.quizId === quizId);
+    // This tab's own game.
+    const mine = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+    if (mine && wanted(mine) && (await resume(mine)).ok) return;
+    // A game started in a tab that has since been closed.
+    for (const g of wantedPin || quizId ? hostGames.all().filter(wanted) : []) {
+      const res = await resume(g);
+      if (res.ok) return toast('Welcome back! This is the game you left.');
+      if (res.busy) return showBusy(g);
     }
-    connect();
+    if (wantedPin) return showError('This game has ended.');
+    if (!quizId) return showError('No quiz selected.');
+    createGame();
+  }
+
+  // The game is open in another tab (or that tab closed a moment ago).
+  function showBusy(g) {
+    setView(`
+      <h1 class="big-title">This game is already open in another tab</h1>
+      <p class="intro-text">PIN ${esc(g.pin)}</p>
+      <div class="row" style="justify-content:center">
+        <button class="btn-primary btn-lg" id="takeBtn">Continue it here</button>
+        ${quizId ? '<button class="btn-lg" id="newBtn">Start a new game</button>' : ''}
+      </div>`);
+    $('#takeBtn').addEventListener('click', async () => { if (!(await resume(g, true)).ok) showError('This game has ended.'); });
+    $('#newBtn')?.addEventListener('click', (e) => { e.target.disabled = true; createGame(); });
+  }
+
+  socket.on('connect', async () => {
+    setOffline(false);
+    if (!game) return connect();
+    const res = await emit('host:resume', { ...game, tab });
+    if (res.busy) return replaced();
+    if (res.ok) syncVoice();
+    if (!res.ok) { forget(game.pin); showError('This game has ended.'); }
+    else if (res.state.state === 'lobby') { $('#lobby')?.remove(); showLobby(res.state.players, res.state.locked); }
+  });
+
+  // ---------- connection warning ----------
+
+  function setOffline(off) {
+    $('#offline').classList.toggle('hidden', !off);
+    view.inert = off; // buttons can't do anything until we are back
+    $('#endBtn').disabled = off;
+  }
+  // "io client disconnect" is us hanging up on purpose, after another tab took over.
+  socket.on('disconnect', (reason) => { if (reason !== 'io client disconnect') setOffline(true); });
+  socket.on('connect_error', () => setOffline(true));
+  // A dead network can take half a minute to show up on the socket. When the
+  // browser reports one, check the server and start reconnecting right away.
+  window.addEventListener('offline', async () => {
+    const ok = await fetch('/healthz', { cache: 'no-store', signal: AbortSignal.timeout(3000) }).then((r) => r.ok, () => false);
+    if (!ok && socket.connected) socket.io.engine.close();
   });
 
   $('#endBtn').addEventListener('click', async () => {
     if (!confirm('End this game for everyone?')) return;
-    await emit('host:end');
-    sessionStorage.removeItem(SESSION_KEY);
+    await command('host:end');
+    forget(game?.pin);
     location.href = '/';
   });
   $('#muteBtn').addEventListener('click', () => {
@@ -343,7 +693,7 @@
     localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
     renderMute();
     if (muted) stopSpeech();
-    emit('host:voice', { on: !muted });
+    command('host:voice', { on: !muted, speak: true });
   });
   $('#fsBtn').addEventListener('click', () => {
     if (document.fullscreenElement) document.exitFullscreen();
@@ -356,7 +706,7 @@
   renderMute();
 
   // Load config (public URL for the QR code) before opening the socket.
-  api('/api/config').then((c) => { publicUrl = c.publicUrl || ''; $('#muteBtn').classList.toggle('hidden', !c.voice); }).catch(() => {}).finally(() => socket.connect());
+  api('/api/config').then((c) => { publicUrl = c.publicUrl || ''; hasVoice = c.voice; }).catch(() => {}).finally(() => socket.connect());
   </script>
 </body>
 </html>

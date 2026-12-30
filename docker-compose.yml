@@ -8,9 +8,23 @@ services:
       - SERVICE_FQDN_YEETQUIZ_3000
       - PORT=3000
       - DATA_DIR=/data
-      # Optional: public URL used in the join QR code, e.g. https://quiz.example.com
-      # Leave empty to use whatever address the host screen was opened on.
+      # The https address of the site, e.g. https://quiz.example.com
+      # Used for the join QR code, https-only sign-in cookies and links in emails.
       - PUBLIC_URL=${PUBLIC_URL:-}
+      # The first admin. Only used while the site has no admin yet.
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
+      # Optional: lets people confirm their address and reset their own password.
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_FROM=${SMTP_FROM:-}
+      # Optional: signs the sign-in cookies. Made and kept in the volume when empty.
+      - AUTH_SECRET=${AUTH_SECRET:-}
+      # Reverse proxies in front of the app. Coolify's own counts as 1. Use 0
+      # when browsers reach the container directly.
+      - TRUST_PROXY=${TRUST_PROXY:-1}
       # Optional: the voice that reads questions aloud. M1-M5 are male, F1-F5 female, off disables it.
       - VOICE=${VOICE:-M1}
     # Coolify's proxy reaches the container directly, so no host port is needed.
@@ -19,6 +33,14 @@ services:
     #   - "3000:3000"
     volumes:
       - quiz-data:/data
+    # The app only writes to its volume, so take away everything else.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 30s

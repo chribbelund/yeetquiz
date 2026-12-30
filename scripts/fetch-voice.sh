@@ -22,6 +22,11 @@ if [ "${SUM%% *}" != "$SHA256" ]; then
   echo "Checksum mismatch, not installing" >&2
   exit 1
 fi
-mkdir -p "$DEST"
-tar -xjf "$TMP/voice.tar.bz2" -C "$DEST" --strip-components=1
+# voice.bin goes last: it marks a complete install.
+mkdir -p "$DEST" "$TMP/model"
+tar -xjf "$TMP/voice.tar.bz2" -C "$TMP/model" --strip-components=1
+mv "$TMP/model/voice.bin" "$TMP/voice.bin"
+mv "$TMP"/model/* "$DEST/"
+mv "$TMP/voice.bin" "$DEST/voice.bin.part"
+mv "$DEST/voice.bin.part" "$DEST/voice.bin"
 echo "Voice model installed in $DEST"

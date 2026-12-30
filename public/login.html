@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1035">
+  <title>Sign in · YeetQuiz</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <link rel="stylesheet" href="/css/style.css?v=5">
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="/"><span class="mark">⚡</span><span>YeetQuiz</span></a>
+    <span class="spacer"></span>
+    <nav id="nav"></nav>
+  </header>
+
+  <main class="container narrow">
+    <div class="card" id="view"><div class="hint">Loading…</div></div>
+  </main>
+
+  <script src="/js/common.js?v=3"></script>
+  <script src="/js/account.js?v=4"></script>
+  <script>
+  'use strict';
+  const params = new URLSearchParams(location.search);
+
+  // Where to go afterwards. Only ever a page on this site.
+  function nextPage() {
+    try {
+      const u = new URL(params.get('next') || '/', location.origin);
+      if (u.origin === location.origin && u.pathname !== '/login') return u.href; // whole: a path like //evil.example would leave the site
+    } catch (_) { /* fall through */ }
+    return '/';
+  }
+
+  let info;
+  const email = (value = '') => `<label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" required value="${esc(value)}"></label>`;
+  const password = (label, autocomplete) => `<label class="field"><span>${label}</span><input name="password" type="password" autocomplete="${autocomplete}" required ${autocomplete === 'new-password' ? `minlength="${info.passwordMin}"` : ''} maxlength="128"></label>`;
+
+  function show(html, handler) {
+    $('#view').innerHTML = html;
+    const form = $('#view form');
+    if (form) { onSubmit(form, handler); form.querySelector('input').focus(); }
+    $$('#view [data-go]').forEach((b) => b.addEventListener('click', () => screens[b.dataset.go]($('#view [name=email]')?.value)));
+  }
+
+  const screens = {
+    signIn(address) {
+      show(`<h1>Sign in</h1>
+        <form>${email(address)}${password('Password', 'current-password')}<button class="btn-primary" type="submit">Sign in</button></form>
+        <p>${info.registration ? '<button class="linkish" data-go="signUp">Create an account</button><br>' : ''}
+        <button class="linkish" data-go="forgot">Forgot your password?</button></p>`, async (f) => {
+        try {
+          await authCall('sign-in/email', { email: f.email, password: f.password, callbackURL: '/login?verified=1' });
+        } catch (e) {
+          if (e.code === 'EMAIL_NOT_VERIFIED') return screens.sent('Confirm your email first', `We sent a new link to ${f.email}. Open it to finish creating your account.`);
+          throw e;
+        }
+        location.replace(nextPage());
+      });
+    },
+    signUp(address) {
+      show(`<h1>Create an account</h1>
+        <p class="hint">You only need one to make and share quizzes. Hosting and playing work without it.</p>
+        <form>
+          <label class="field"><span>Name (shown with quizzes you publish)</span><input name="name" autocomplete="nickname" required minlength="2" maxlength="30"></label>
+          ${email(address)}${password(`Password (at least ${info.passwordMin} characters)`, 'new-password')}
+          <button class="btn-primary" type="submit">Create account</button>
+        </form>
+        <p><button class="linkish" data-go="signIn">I already have an account</button></p>`, async (f) => {
+        await authCall('sign-up/email', { ...f, callbackURL: '/login?verified=1' });
+        if (info.email) return screens.sent('Check your inbox', `We sent a link to ${f.email}. Open it to finish creating your account.`);
+        location.replace(nextPage());
+      });
+    },
+    forgot(address) {
+      if (!info.email) {
+        return show(`<h1>Forgot your password?</h1><p>This site can’t send email. Ask the person who runs it to give you a new password.</p>
+          <p><button class="linkish" data-go="signIn">Back to sign in</button></p>`);
+      }
+      show(`<h1>Forgot your password?</h1><p class="hint">We’ll email you a link to choose a new one.</p>
+        <form>${email(address)}<button class="btn-primary" type="submit">Send link</button></form>
+        <p><button class="linkish" data-go="signIn">Back to sign in</button></p>`, async (f) => {
+        await authCall('request-password-reset', { email: f.email });
+        screens.sent('Check your inbox', `If ${f.email} has an account, a link to choose a new password is on its way.`);
+      });
+    },
+    reset() {
+      show(`<h1>Choose a new password</h1>
+        <form>${password(`New password (at least ${info.passwordMin} characters)`, 'new-password')}<button class="btn-primary" type="submit">Save password</button></form>`, async (f) => {
+        await authCall('reset-password', { newPassword: f.password, token: params.get('reset') });
+        history.replaceState(null, '', '/login');
+        toast('Password saved. Sign in with it now.');
+        screens.signIn();
+      });
+    },
+    sent(title, text) {
+      show(`<h1>${esc(title)}</h1><p>${esc(text)}</p><p class="hint">Nothing there after a few minutes? Look in your spam folder.</p>
+        <p><button class="linkish" data-go="signIn">Back to sign in</button></p>`);
+    },
+  };
+
+  me.then((m) => {
+    info = m;
+    if (params.has('reset')) return screens.reset();
+    if (m.user) return location.replace(nextPage());
+    screens.signIn();
+    if (params.has('error')) toast('That link has expired or was already used. Sign in to get a new one.', true);
+    else if (params.has('verified')) toast('Your email is confirmed. You can sign in now.');
+  });
+  </script>
+</body>
+</html>
