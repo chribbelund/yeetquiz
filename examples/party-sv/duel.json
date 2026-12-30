@@ -1,0 +1,192 @@
+[
+  {
+    "title": "Fylla och ångest",
+    "mode": "party",
+    "game": "duel",
+    "rounds": 2,
+    "description": "Dueller om dåliga beslut som fattades efter midnatt.",
+    "questions": [
+      {"type": "freetext", "question": "Det sämsta man kan vakna upp bredvid"},
+      {"type": "freetext", "question": "Det värsta sms:et att hitta i telefonen dagen efter"},
+      {"type": "freetext", "question": "Ett ärligt namn på en billig rödvinsbox"},
+      {"type": "freetext", "question": "Vad dörrvakten egentligen skriver i sitt lilla block"},
+      {"type": "fillblank", "question": "Jag slutade dricka den kvällen jag försökte ligga med ___"},
+      {"type": "fillblank", "question": "Taxichauffören slängde ut mig för att jag ___"},
+      {"type": "acronym", "question": "FULL"},
+      {"type": "triple", "question": "Tre saker man inte ska köpa på nätet klockan 03"},
+      {"type": "emoji", "question": "Din senaste fylla, från start till mål"},
+      {"type": "drawing", "question": "Rita din bakfylla som ett monster"}
+    ]
+  },
+  {
+    "title": "Svep åt vänster",
+    "mode": "party",
+    "game": "duel",
+    "rounds": 2,
+    "description": "Dueller om dejting, desperation och dåliga profiltexter.",
+    "questions": [
+      {"type": "freetext", "question": "Den sämsta öppningsrepliken på Tinder"},
+      {"type": "freetext", "question": "Något man inte vill höra när man precis har klätt av sig"},
+      {"type": "freetext", "question": "Ett tecken på att din dejt fortfarande bor med sitt ex"},
+      {"type": "freetext", "question": "Det mest oroande att hitta hemma hos en ny dejt"},
+      {"type": "fillblank", "question": "Jag söker någon som gillar långa promenader, rödvin och ___"},
+      {"type": "fillblank", "question": "Dejten var perfekt, ända tills hen tog fram ___"},
+      {"type": "acronym", "question": "DEJT"},
+      {"type": "triple", "question": "Tre saker som inte hör hemma i en dejtingprofil"},
+      {"type": "emoji", "question": "Sammanfatta ditt kärleksliv"},
+      {"type": "drawing", "question": "Rita den sämsta profilbilden i världshistorien"}
+    ]
+  },
+  {
+    "title": "Under täcket",
+    "mode": "party",
+    "game": "duel",
+    "rounds": 2,
+    "description": "Dueller för vuxna. Bjud inte med svärmor.",
+    "questions": [
+      {"type": "freetext", "question": "Ett dåligt säkerhetsord"},
+      {"type": "freetext", "question": "Det sämsta att skrika när det går för en"},
+      {"type": "freetext", "question": "Ett namn på en sexleksak från IKEA"},
+      {"type": "freetext", "question": "Titeln på en porrfilm som utspelar sig på Skatteverket"},
+      {"type": "fillblank", "question": "Vårt sexliv blev mycket bättre när vi började använda ___"},
+      {"type": "fillblank", "question": "Grannarna klagade igen, den här gången på ljudet av ___"},
+      {"type": "acronym", "question": "KNULL"},
+      {"type": "triple", "question": "Tre saker som omedelbart dödar stämningen i sovrummet"},
+      {"type": "emoji", "question": "Ett ligg som gick helt fel"},
+      {"type": "drawing", "question": "Rita en sexleksak som borde förbjudas"}
+    ]
+  },
+  {
+    "title": "Jobbet från helvetet",
+    "mode": "party",
+    "game": "duel",
+    "rounds": 2,
+    "description": "Dueller om chefer, konferenser och kollegor som borde få sparken.",
+    "questions": [
+      {"type": "freetext", "question": "Det sämsta att råka säga med mikrofonen på i ett Teams-möte"},
+      {"type": "freetext", "question": "En ärlig sammanfattning av vad du gör på jobbet hela dagarna"},
+      {"type": "freetext", "question": "Ett säkert sätt att få sparken innan lunch"},
+      {"type": "freetext", "question": "Vad HR säger om dig när du har gått"},
+      {"type": "fillblank", "question": "Årets julbord slutade med att chefen ___"},
+      {"type": "fillblank", "question": "Min största svaghet är att jag ___"},
+      {"type": "acronym", "question": "CHEF"},
+      {"type": "triple", "question": "Tre saker man inte vill hitta i personalkylen"},
+      {"type": "emoji", "question": "Känslan när någon bokar möte klockan 16 på en fredag"},
+      {"type": "drawing", "question": "Rita din chef som djur"}
+    ]
+  },
+  {
+    "title": "Svenskare än svenskast",
+    "mode": "party",
+    "game": "duel",
+    "rounds": 2,
+    "description": "Dueller om lagom, tvättstugor och passiv aggressivitet.",
+    "questions": [
+      {"type": "freetext", "question": "Den argaste lappen som någonsin suttit i en tvättstuga"},
+      {"type": "freetext", "question": "Vad svenskar egentligen tänker när någon sätter sig bredvid dem på bussen"},
+      {"type": "freetext", "question": "Något som omedelbart skulle få dig utvisad ur Sverige"},
+      {"type": "freetext", "question": "En ny smak på Kalles Kaviar som ingen vill ha"},
+      {"type": "fillblank", "question": "Allemansrätten borde även omfatta ___"},
+      {"type": "fillblank", "question": "Midsommar är inte midsommar utan sill, nubbe och ___"},
+      {"type": "acronym", "question": "IKEA"},
+      {"type": "triple", "question": "Tre saker som finns i varje svensk kökslåda"},
+      {"type": "emoji", "question": "En klassisk svensk midsommar"},
+      {"type": "drawing", "question": "Rita Sveriges nya nationaldjur"}
+    ]
+  },
+  {
+    "title": "Släktkalaset",
+    "mode": "party",
+    "game": "duel",
+    "rounds": 2,
+    "description": "Dueller om människorna du aldrig hade valt själv.",
+    "questions": [
+      {"type": "freetext", "question": "Det sämsta att säga i ett bröllopstal"},
+      {"type": "freetext", "question": "Vad farmor egentligen gör på bingon"},
+      {"type": "freetext", "question": "Det sämsta sättet att berätta att man ska skiljas"},
+      {"type": "freetext", "question": "En julklapp som får hela släkten att tystna"},
+      {"type": "fillblank", "question": "Pappa kom ut ur garaget och ropade: \"Jag har byggt en ___!\""},
+      {"type": "fillblank", "question": "I testamentet lämnade mormor allt till ___"},
+      {"type": "acronym", "question": "SVÅGER"},
+      {"type": "triple", "question": "Tre ämnen som garanterat förstör julafton"},
+      {"type": "emoji", "question": "Ett släktkalas som spårar ur"},
+      {"type": "drawing", "question": "Rita släktens svarta får"}
+    ]
+  },
+  {
+    "title": "Vila i frid",
+    "mode": "party",
+    "game": "duel",
+    "rounds": 2,
+    "description": "Dueller med svart humor om döden och det som kommer efter.",
+    "questions": [
+      {"type": "freetext", "question": "De sämsta sista orden någonsin"},
+      {"type": "freetext", "question": "Något olämpligt att gravera på en gravsten"},
+      {"type": "freetext", "question": "Den sämsta låten att spela på en begravning, och varför"},
+      {"type": "freetext", "question": "Det pinsammaste sättet att dö"},
+      {"type": "fillblank", "question": "När jag dör vill jag att min aska strös över ___"},
+      {"type": "fillblank", "question": "Prästen tappade fattningen när kistan visade sig innehålla ___"},
+      {"type": "acronym", "question": "RIP"},
+      {"type": "triple", "question": "Tre saker som finns i helvetets väntrum"},
+      {"type": "emoji", "question": "Din begravning"},
+      {"type": "drawing", "question": "Rita Döden på semester"}
+    ]
+  },
+  {
+    "title": "Kroppsvätskor och andra katastrofer",
+    "mode": "party",
+    "game": "duel",
+    "rounds": 2,
+    "description": "Dueller om allt du inte vill prata om hos doktorn.",
+    "questions": [
+      {"type": "freetext", "question": "Det sämsta en kirurg kan säga mitt under operationen"},
+      {"type": "freetext", "question": "Ett finare ord för diarré"},
+      {"type": "freetext", "question": "Vad din rumpa skulle säga om den kunde prata"},
+      {"type": "freetext", "question": "Något man aldrig vill höra från sin tatuerare"},
+      {"type": "fillblank", "question": "Doktorn tittade upp, suckade och sa: \"Det sitter en ___ där inne\""},
+      {"type": "fillblank", "question": "Jag har aldrig skämts så mycket som när jag fes på ___"},
+      {"type": "acronym", "question": "PRUTT"},
+      {"type": "triple", "question": "Tre saker man inte ska googla med bild"},
+      {"type": "emoji", "question": "Ett akut toalettbesök på första dejten"},
+      {"type": "drawing", "question": "Rita en helt ny kroppsdel och vad den är bra för"}
+    ]
+  },
+  {
+    "title": "Draknästet på dekis",
+    "mode": "party",
+    "game": "duel",
+    "rounds": 2,
+    "description": "Dueller om affärsidéer som ingen borde investera i.",
+    "questions": [
+      {"type": "freetext", "question": "En affärsidé som får sällskapet i soffan att gråta"},
+      {"type": "freetext", "question": "En slogan för världens sämsta flygbolag"},
+      {"type": "freetext", "question": "Ett dåligt namn på en begravningsbyrå"},
+      {"type": "freetext", "question": "En app som omedelbart borde förbjudas"},
+      {"type": "fillblank", "question": "Den är som Uber, fast för ___"},
+      {"type": "fillblank", "question": "Nu lanserar vi äntligen kondomer med smak av ___"},
+      {"type": "acronym", "question": "VABBA"},
+      {"type": "triple", "question": "Tre dåliga recensioner av en strippklubb i Skövde"},
+      {"type": "emoji", "question": "Reklam för en produkt som dödar sina kunder"},
+      {"type": "drawing", "question": "Rita en uppfinning som ingen har bett om"}
+    ]
+  },
+  {
+    "title": "All inclusive",
+    "mode": "party",
+    "game": "duel",
+    "rounds": 2,
+    "description": "Dueller om charter, solbränna och semesterångest.",
+    "questions": [
+      {"type": "freetext", "question": "Det sämsta en pilot kan säga i högtalarna"},
+      {"type": "freetext", "question": "En ärlig recension av ett enstjärnigt hotell"},
+      {"type": "freetext", "question": "Vad som egentligen flyter i hotellpoolen"},
+      {"type": "freetext", "question": "Den sämsta souveniren att ta hem till chefen"},
+      {"type": "fillblank", "question": "Vi blev portade från hotellet efter att pappa ___"},
+      {"type": "fillblank", "question": "I tullen fick jag förklara varför jag hade ___ i väskan"},
+      {"type": "acronym", "question": "RESA"},
+      {"type": "triple", "question": "Tre saker som ingår i världens sämsta all inclusive"},
+      {"type": "emoji", "question": "En charterresa som slutar i fängelse"},
+      {"type": "drawing", "question": "Rita turisten som alla på stranden hatar"}
+    ]
+  }
+]

@@ -90,6 +90,8 @@ Set `"mode": "party"` and pick a `game`:
 
 `duel` and `sketch` have `rounds` (1 to 5, default 2 and 1) and deal prompts at random, reusing them only when they run out. In duels, groups of up to 8 get two prompts each per round. Bigger groups play up to 12 duels per round, and whoever sits out votes. All points are multiplied by the question's `points`.
 
+[`examples/party-sv/`](examples/party-sv) holds 40 party games in Swedish for adults: one file per `game`, each an array of 10 quizzes with 10 prompts. They are not added automatically; import the files you want.
+
 ## Scoring
 
 A correct answer scores between 1000 points (answered instantly) and 500 points (answered at the buzzer). That amount is multiplied by the question's points setting. Each correct answer in a row after the first adds a streak bonus of +100, up to +500.

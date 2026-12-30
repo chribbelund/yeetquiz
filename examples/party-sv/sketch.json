@@ -1,0 +1,192 @@
+[
+  {
+    "title": "Fylleteckningar",
+    "mode": "party",
+    "game": "sketch",
+    "rounds": 1,
+    "description": "Rita kvällar som ingen minns.",
+    "questions": [
+      {"question": "Bakfull giraff"},
+      {"question": "Nattens sista kebab"},
+      {"question": "Tequila var ett misstag"},
+      {"question": "Dörrvakten gråter"},
+      {"question": "Karaoke som dödar"},
+      {"question": "Toaletten är min bästa vän"},
+      {"question": "Enhörning blåser i alkomätare"},
+      {"question": "Efterfest hos tandläkaren"},
+      {"question": "Mamma dansar på bordet"},
+      {"question": "Någon har kissat i garderoben"}
+    ]
+  },
+  {
+    "title": "Snuskiga mästerverk",
+    "mode": "party",
+    "game": "sketch",
+    "rounds": 1,
+    "description": "Vuxna titlar för vuxna konstnärer.",
+    "questions": [
+      {"question": "Naken grillmästare ångrar sig"},
+      {"question": "Snögubbens morgonstånd"},
+      {"question": "Första gången på nudiststranden"},
+      {"question": "Svärmor hittar leksakslådan"},
+      {"question": "Kondomen som var för stor"},
+      {"question": "Två sniglar på dejt"},
+      {"question": "Handklovar utan nyckel"},
+      {"question": "Strippan med höjdskräck"},
+      {"question": "Swingersklubb för pensionärer"},
+      {"question": "Tantrasex med ryggskott"}
+    ]
+  },
+  {
+    "title": "Djur med problem",
+    "mode": "party",
+    "game": "sketch",
+    "rounds": 1,
+    "description": "Djurriket mår inte bra.",
+    "questions": [
+      {"question": "Älg på parterapi"},
+      {"question": "Duva med spelmissbruk"},
+      {"question": "Hamster i medelålderskris"},
+      {"question": "Katten har mördat igen"},
+      {"question": "Tax i för höga klackar"},
+      {"question": "Sköldpadda får fortkörningsböter"},
+      {"question": "Hajen är vegan"},
+      {"question": "Fladdermus rädd för mörkret"},
+      {"question": "Mås rånar en bank"},
+      {"question": "Ko upptäcker var hamburgare kommer ifrån"}
+    ]
+  },
+  {
+    "title": "Kontorshelvetet",
+    "mode": "party",
+    "game": "sketch",
+    "rounds": 1,
+    "description": "Konst från nio till fem.",
+    "questions": [
+      {"question": "Chefen är en ballong"},
+      {"question": "Skrivaren vill ha blod"},
+      {"question": "Död på konferensen"},
+      {"question": "Någon har ätit min matlåda"},
+      {"question": "Utbränd clown"},
+      {"question": "Kopiera rumpan på julfesten"},
+      {"question": "Mötet som aldrig tog slut"},
+      {"question": "HR-avdelningen i helvetet"},
+      {"question": "Kaffemaskinen är trasig"},
+      {"question": "Naken på videomötet"}
+    ]
+  },
+  {
+    "title": "Svenska konstskatter",
+    "mode": "party",
+    "game": "sketch",
+    "rounds": 1,
+    "description": "Bilder som Nationalmuseum tackade nej till.",
+    "questions": [
+      {"question": "Slagsmål i tvättstugan"},
+      {"question": "Tomten får sparken"},
+      {"question": "Älgen tar körkort"},
+      {"question": "Surströmming på första dejten"},
+      {"question": "Midsommarstången ramlar"},
+      {"question": "Vikingen har glömt hjälmen"},
+      {"question": "Dalahäst på rymmen"},
+      {"question": "Kräftorna tar hämnd"},
+      {"question": "Fredagsmys med Döden"},
+      {"question": "Kön till Systembolaget"}
+    ]
+  },
+  {
+    "title": "Kändisar från helvetet",
+    "mode": "party",
+    "game": "sketch",
+    "rounds": 1,
+    "description": "Sagofigurer och monster som har tappat greppet.",
+    "questions": [
+      {"question": "Dracula hos tandhygienisten"},
+      {"question": "Tandfén är skyldig pengar"},
+      {"question": "Djävulen köper glass"},
+      {"question": "Spöke fastnar i dammsugaren"},
+      {"question": "Mumie på toaletten"},
+      {"question": "Rödluvan äter vargen"},
+      {"question": "Zombie på dejt"},
+      {"question": "Påskharens mörka hemlighet"},
+      {"question": "Häxa kraschar med kvasten"},
+      {"question": "Sjöjungfru på spinning"}
+    ]
+  },
+  {
+    "title": "Kroppen sviker",
+    "mode": "party",
+    "game": "sketch",
+    "rounds": 1,
+    "description": "Doktorn har aldrig sett något liknande.",
+    "questions": [
+      {"question": "Fis i hissen"},
+      {"question": "Proktologens semesterbild"},
+      {"question": "Hårig rygg i motljus"},
+      {"question": "Rumpa med ansikte"},
+      {"question": "Näsan har rymt"},
+      {"question": "Löständer i soppan"},
+      {"question": "Misslyckad bikinivaxning"},
+      {"question": "Tatueringen blev felstavad"},
+      {"question": "Hjärnan tar ledigt"},
+      {"question": "Bajsnödig på berg-och-dalbanan"}
+    ]
+  },
+  {
+    "title": "Familjealbumet",
+    "mode": "party",
+    "game": "sketch",
+    "rounds": 1,
+    "description": "Porträtt av släkten du försöker glömma.",
+    "questions": [
+      {"question": "Farfar upptäcker internet"},
+      {"question": "Pappa fastnar i bastun"},
+      {"question": "Farmor kör motorcykel"},
+      {"question": "Moster har druckit upp glöggen"},
+      {"question": "Bröllop i bajamaja"},
+      {"question": "Bebisen är chef"},
+      {"question": "Julgranen brinner igen"},
+      {"question": "Skilsmässa på IKEA"},
+      {"question": "Hunden är favoritbarnet"},
+      {"question": "Kusinen från rymden"}
+    ]
+  },
+  {
+    "title": "Brott och straff",
+    "mode": "party",
+    "game": "sketch",
+    "rounds": 1,
+    "description": "Rita bevismaterialet.",
+    "questions": [
+      {"question": "Världens sämsta bankrån"},
+      {"question": "Nunna på flykt"},
+      {"question": "Mord med en baguette"},
+      {"question": "Tjuven fastnade i skorstenen"},
+      {"question": "Fängelsets bästa frisör"},
+      {"question": "Polisen är tre barn i en rock"},
+      {"question": "Maffiaboss med gosedjur"},
+      {"question": "Gömma lik på en minigolfbana"},
+      {"question": "Pingvin med alibi"},
+      {"question": "Farlig tant med rullator"}
+    ]
+  },
+  {
+    "title": "Rena rama vansinnet",
+    "mode": "party",
+    "game": "sketch",
+    "rounds": 1,
+    "description": "Titlar som ingen frisk människa kan rita.",
+    "questions": [
+      {"question": "Existentiell korv"},
+      {"question": "Månen är full"},
+      {"question": "Banan på begravning"},
+      {"question": "Gud spelar minigolf"},
+      {"question": "En potatis blir kär"},
+      {"question": "Tyngdlös pizzafest"},
+      {"question": "Kaktusen vill kramas"},
+      {"question": "Min granne är en brödrost"},
+      {"question": "Jordens undergång på en tisdag"},
+      {"question": "Osten som visste för mycket"}
+    ]
+  }
+]

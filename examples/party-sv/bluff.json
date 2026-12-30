@@ -1,0 +1,182 @@
+[
+  {
+    "title": "Djurens skamliga sexliv",
+    "mode": "party",
+    "game": "bluff",
+    "description": "Hitta sanningen om naturens värsta ligg.",
+    "questions": [
+      {"question": "Vad har ormhanar två av?", "answer": "Penisar", "decoys": ["Hjärtan", "Navlar"]},
+      {"question": "Vad händer med bihanen direkt efter att han har parat sig med drottningen?", "answer": "Könsorganet slits av och han dör", "decoys": ["Han blir uppäten av drottningen", "Han somnar i tre dygn"]},
+      {"question": "Hur avgör vissa plattmaskar vem som ska bli mamma?", "answer": "De fäktas med sina penisar", "decoys": ["De tävlar i att hålla andan", "Den som är längst slipper"]},
+      {"question": "Vad kan adéliepingvinens hona ibland få i utbyte mot sex, enligt forskare?", "answer": "Småsten", "decoys": ["Fisk", "En plats i lä"]},
+      {"question": "Vad gör hanen hos bläckfisken argonaut med armen han parar sig med?", "answer": "Lossar den och lämnar den i honan", "decoys": ["Äter upp den efteråt", "Använder den för att täppa till honans mun"]},
+      {"question": "Vad händer med hanen hos vissa djuphavsmarulkar när han har bitit sig fast i honan?", "answer": "Han växer ihop med henne", "decoys": ["Han börjar lysa rött", "Han byter kön"]},
+      {"question": "Hur tar giraffhanen reda på om en hona är redo att para sig?", "answer": "Han smakar på hennes urin", "decoys": ["Han slickar henne i örat", "Han räknar hennes fläckar"]},
+      {"question": "Vad har känguruhonan tre av?", "answer": "Vaginor", "decoys": ["Pungar", "Rumpor"]},
+      {"question": "Vilken form har en ankas penis?", "answer": "Korkskruv", "decoys": ["Gaffel", "Paddel"]},
+      {"question": "Vilket djur har längst penis i förhållande till sin kropp?", "answer": "Havstulpan", "decoys": ["Bältdjur", "Fladdermus"]}
+    ]
+  },
+  {
+    "title": "Skitprat",
+    "mode": "party",
+    "game": "bluff",
+    "description": "Bajs, kiss och fisar. Tyvärr är ett av svaren alltid sant.",
+    "questions": [
+      {"question": "Vad består mycket av den vita sanden på Hawaiis stränder av?", "answer": "Bajs från papegojfiskar", "decoys": ["Krossade sköldpaddsägg", "Gamla fisktänder"]},
+      {"question": "Vad använde de gamla romarna för att tvätta kläder?", "answer": "Gammalt kiss", "decoys": ["Surnat vin", "Åsnemjölk"]},
+      {"question": "Bönorna i lyxkaffet Black Ivory har passerat genom vilket djur?", "answer": "Elefant", "decoys": ["Noshörning", "Struts"]},
+      {"question": "Vad misstänks ha legat bakom en del av de mystiska \"ubåtsljuden\" i Stockholms skärgård?", "answer": "Fisande sillar", "decoys": ["Brunstiga sälar", "En trasig tvättmaskin på en färja"]},
+      {"question": "Vad hade Henrik VIII:s hovman med titeln \"Groom of the Stool\" hand om?", "answer": "Kungens toalettbesök", "decoys": ["Kungens barstolar", "Kungens älskarinnor"]},
+      {"question": "Vad gjorde fransmannen Le Pétomane på scen för att bli en stjärna i 1890-talets Paris?", "answer": "Fes på beställning", "decoys": ["Kissade i takt till musik", "Rapade nationalsången"]},
+      {"question": "Vad finns det nästan hundra påsar av kvar på månen?", "answer": "Astronauternas kiss, bajs och spyor", "decoys": ["Oätna frystorkade räkor", "Smutsiga rymdkalsonger"]},
+      {"question": "Var i kaskelotvalen bildas ambra, som har använts i lyxparfymer?", "answer": "I tarmarna", "decoys": ["I tårkanalerna", "I testiklarna"]},
+      {"question": "Vad klättrar sengångaren ner från sitt träd för att göra ungefär en gång i veckan?", "answer": "Bajsa", "decoys": ["Dricka vatten", "Slåss"]},
+      {"question": "Vad är Lloyds Bank-koproliten, som finns på museum i York?", "answer": "En förstenad vikingaskit", "decoys": ["En romersk potta", "Ett mumifierat ollon"]}
+    ]
+  },
+  {
+    "title": "Sverige, vad fan?",
+    "mode": "party",
+    "game": "bluff",
+    "description": "Sanningar och lögner om världens mest lagom land.",
+    "questions": [
+      {"question": "Vad ska Gustav III ha tvingat två dödsdömda tvillingar att dricka, för att se vem som dog först?", "answer": "Kaffe och te", "decoys": ["Brännvin och öl", "Mjölk och blod"]},
+      {"question": "Vad var gärningsmännen utklädda till när Gävlebocken brändes ner 2005?", "answer": "Tomten och Pepparkaksgubben", "decoys": ["Två brandmän", "Kungen och Silvia"]},
+      {"question": "Vad har den lilla byn Ytterby utanför Vaxholm gett namn åt?", "answer": "Fyra grundämnen", "decoys": ["En könssjukdom", "En krater på Mars"]},
+      {"question": "Vad får man som inträdesbiljett på Disgusting Food Museum i Malmö?", "answer": "En spypåse", "decoys": ["En torkad syrsa", "En klädnypa till näsan"]},
+      {"question": "Vem fick man prata med om man ringde Sveriges eget telefonnummer 2016?", "answer": "En slumpvis vald svensk", "decoys": ["Kungen på band", "En dalahäst"]},
+      {"question": "Vad har pekats ut som ett skäl till att ABBA hade så galna scenkläder?", "answer": "De gick att dra av på skatten", "decoys": ["De syddes av Björns mamma", "De var rester från en cirkus"]},
+      {"question": "Vad hävdade 1600-talsprofessorn Olof Rudbeck att Sverige egentligen var?", "answer": "Atlantis", "decoys": ["Helvetet", "En halvö i Ryssland"]},
+      {"question": "Hur sa ett svenskt par att deras sons namn \"Brfxxccxxmnpcccclllmmnprxvclmnckssqlbb11116\" uttalades?", "answer": "Albin", "decoys": ["Birger", "Det uttalades inte alls"]},
+      {"question": "Vilken medicin fick Alfred Nobel utskriven mot sitt dåliga hjärta?", "answer": "Nitroglycerin", "decoys": ["Arsenik", "Champagne"]},
+      {"question": "Vad var Storsjöodjuret mellan 1986 och 2005?", "answer": "Fridlyst", "decoys": ["Dödförklarat", "Folkbokfört i Östersund"]}
+    ]
+  },
+  {
+    "title": "Dö på värsta sättet",
+    "mode": "party",
+    "game": "bluff",
+    "description": "Historiens dummaste dödsfall. Några är legender, men svaret är det som faktiskt berättas.",
+    "questions": [
+      {"question": "Vad ska en örn ha tappat i huvudet på den grekiske dramatikern Aischylos så att han dog?", "answer": "En sköldpadda", "decoys": ["En get", "En amfora"]},
+      {"question": "Vad ska Tycho Brahe ha varit för artig för att göra under middagen som ledde till hans död?", "answer": "Gå på toaletten", "decoys": ["Spotta ut ett fiskben", "Tacka nej till mer mat"]},
+      {"question": "Vad drunknade flera Londonbor i 1814?", "answer": "Öl", "decoys": ["Gröt", "Bläck"]},
+      {"question": "Vad bestod flodvågen av som dödade 21 människor i Boston 1919?", "answer": "Melass", "decoys": ["Mjölk", "Avloppsvatten"]},
+      {"question": "Bobby Leach överlevde Niagarafallen i en tunna. Vad halkade han senare på, med dödlig utgång?", "answer": "Ett apelsinskal", "decoys": ["En hundskit", "En tvål"]},
+      {"question": "Vad testade skräddaren Franz Reichelt när han hoppade från Eiffeltornet 1912?", "answer": "Sin egen fallskärmsrock", "decoys": ["Ett par fjäderskor", "Ett jättelikt paraply"]},
+      {"question": "Vad ska borgmästaren Hans Steininger ha snubblat på när han dog 1567?", "answer": "Sitt eget skägg", "decoys": ["Sin sovande fru", "Stadens nycklar"]},
+      {"question": "Vad ska detektiven Allan Pinkerton ha bitit i så illa att han dog?", "answer": "Sin egen tunga", "decoys": ["En förgiftad cigarr", "Ett kycklingben"]},
+      {"question": "Vad ska Jack Daniel ha sparkat på i ilska, vilket till slut kostade honom livet?", "answer": "Sitt kassaskåp", "decoys": ["Sin häst", "En whiskytunna"]},
+      {"question": "Filosofen Chrysippos sägs ha skrattat ihjäl sig åt en åsna. Vad gjorde åsnan?", "answer": "Åt hans fikon", "decoys": ["Bar hans hatt", "Pissade på Aristoteles"]}
+    ]
+  },
+  {
+    "title": "Det är faktiskt olagligt",
+    "mode": "party",
+    "game": "bluff",
+    "description": "Lagar och förbud som någon måste ha haft en anledning till.",
+    "questions": [
+      {"question": "Vilket husdjur är det förbjudet att bara ha ett av i Schweiz?", "answer": "Marsvin", "decoys": ["Hund", "Sköldpadda"]},
+      {"question": "Vad är det olagligt att hantera \"under misstänkta omständigheter\" i Storbritannien?", "answer": "Lax", "decoys": ["Paraplyer", "Korv"]},
+      {"question": "Vilket husdjur är förbjudet på Svalbard?", "answer": "Katt", "decoys": ["Kanin", "Undulat"]},
+      {"question": "Vad förbjöds besökare att ha på sig vid antika platser i Grekland 2009?", "answer": "Högklackade skor", "decoys": ["Toga", "Badbyxor"]},
+      {"question": "Vad var förbjudet i New York ända till 1976?", "answer": "Flipperspel", "decoys": ["Rulltrappor", "Nakna skyltdockor"]},
+      {"question": "Vad blev det förbjudet att mata på Markusplatsen i Venedig 2008?", "answer": "Duvor", "decoys": ["Gondoljärer", "Råttor"]},
+      {"question": "Vad är det sedan 1313 förbjudet att ha på sig i det brittiska parlamentet?", "answer": "Rustning", "decoys": ["Lösskägg", "Röda strumpor"]},
+      {"question": "Vad var förbjudet i Alabamas skolor fram till 2021?", "answer": "Yoga", "decoys": ["Schack", "Jordnötssmör"]},
+      {"question": "Vad begränsade Frankrike hårt i skolmatsalarna 2011?", "answer": "Ketchup", "decoys": ["Vitlök", "Mögelost"]},
+      {"question": "Vilken babypryl är det olagligt att sälja i Kanada?", "answer": "Gåstol", "decoys": ["Napp", "Skallra"]}
+    ]
+  },
+  {
+    "title": "Historien var full",
+    "mode": "party",
+    "game": "bluff",
+    "description": "Händelser som låter påhittade men som någon har skrivit ner.",
+    "questions": [
+      {"question": "Vem ställdes inför rätta i Rom år 897?", "answer": "En död påve", "decoys": ["En statyett av Venus", "Hela stadens bagare"]},
+      {"question": "Vilka lyckades Australiens armé inte besegra 1932?", "answer": "Emuer", "decoys": ["Kängurur", "Fulla fårfarmare"]},
+      {"question": "Vad ska Napoleon ha blivit överfallen av under en jakt 1807?", "answer": "Kaniner", "decoys": ["Gäss", "Sina egna hundar"]},
+      {"question": "Vad spred sig som en farsot i Strasbourg 1518?", "answer": "Folk kunde inte sluta dansa", "decoys": ["Folk kunde inte sluta skratta", "Folk trodde att de var hundar"]},
+      {"question": "Vad sägs ha utlöst kriget mellan Modena och Bologna 1325?", "answer": "En stulen hink", "decoys": ["En prutt i kyrkan", "Ett pastarecept"]},
+      {"question": "Vilket djur opererade CIA in avlyssningsutrustning i på 1960-talet?", "answer": "Katt", "decoys": ["Duva", "Pudel"]},
+      {"question": "Vad ville USA fästa brandbomber på under andra världskriget?", "answer": "Fladdermöss", "decoys": ["Pingviner", "Tyska korvar"]},
+      {"question": "Vem dömdes till döden för mord i Falaise 1386?", "answer": "En gris", "decoys": ["En kyrkklocka", "En docka"]},
+      {"question": "Vad hade USA hemliga planer på att atombomba i slutet av 1950-talet?", "answer": "Månen", "decoys": ["Nordpolen", "Bermudatriangeln"]},
+      {"question": "Vad gjordes många löständer av efter slaget vid Waterloo?", "answer": "Tänder från döda soldater", "decoys": ["Smälta kanonkulor", "Hästhovar"]}
+    ]
+  },
+  {
+    "title": "Smaklig spis, för helvete",
+    "mode": "party",
+    "game": "bluff",
+    "description": "Mat och dryck som du kommer att ångra att du läste om.",
+    "questions": [
+      {"question": "Vad innehöll läsken 7 Up fram till slutet av 1940-talet?", "answer": "Litium", "decoys": ["Opium", "Nikotin"]},
+      {"question": "Vad kryllar det av i den sardiska osten casu marzu?", "answer": "Levande fluglarver", "decoys": ["Myror", "Små maskar från havet"]},
+      {"question": "Vad är den isländska delikatessen hákarl?", "answer": "Jäst haj", "decoys": ["Rökt lunnefågel", "Kokt fårpenis"]},
+      {"question": "Vad görs det röda färgämnet karmin (E120) i godis av?", "answer": "Krossade sköldlöss", "decoys": ["Torkat grisblod", "Rostigt järn"]},
+      {"question": "I vilket land uppfanns Fanta?", "answer": "Nazityskland", "decoys": ["Italien", "Brasilien"]},
+      {"question": "Vad fick Pepsi i betalning från Sovjetunionen 1989?", "answer": "Krigsfartyg", "decoys": ["Björnar", "En ö i Svarta havet"]},
+      {"question": "Vilken färg hade de tidiga odlade morötterna ofta?", "answer": "Lila", "decoys": ["Blå", "Rosa"]},
+      {"question": "Vad jämställde flera flygbolag surströmming med när de förbjöd den 2006?", "answer": "Sprängmedel", "decoys": ["Kemiska vapen", "Levande djur"]},
+      {"question": "Vad smaksatte ett isländskt bryggeri en öl med 2015?", "answer": "Rökta valtestiklar", "decoys": ["Lavasten", "Använda strumpor"]},
+      {"question": "Vad kokas äggen i som är en vårdelikatess i kinesiska Dongyang?", "answer": "Pojkars urin", "decoys": ["Ormblod", "Fotbadsvatten"]}
+    ]
+  },
+  {
+    "title": "Kungar, kändisar och galningar",
+    "mode": "party",
+    "game": "bluff",
+    "description": "Rika och mäktiga människor med för mycket fritid.",
+    "questions": [
+      {"question": "Vad designade Salvador Dalí logotypen till?", "answer": "Chupa Chups", "decoys": ["Durex", "Toblerone"]},
+      {"question": "Vilket djur promenerade Salvador Dalí med i Paris?", "answer": "Myrslok", "decoys": ["Struts", "Lama"]},
+      {"question": "Vilket husdjur skaffade Lord Byron när universitetet förbjöd hundar?", "answer": "Björn", "decoys": ["Varg", "Krokodil"]},
+      {"question": "Vilket djur har blivit generalmajor i norska Kungens garde?", "answer": "Pingvin", "decoys": ["Ren", "Isbjörn"]},
+      {"question": "Vilket land påstod Ugandas diktator Idi Amin att han var kung över?", "answer": "Skottland", "decoys": ["Danmark", "Narnia"]},
+      {"question": "Vad döpte Turkmenistans diktator Nijazov om efter sin mamma?", "answer": "April", "decoys": ["Månen", "Kalaschnikoven"]},
+      {"question": "Vem ska kejsar Caligula ha velat göra till konsul?", "answer": "Sin häst", "decoys": ["Sin sandal", "Sin frisör"]},
+      {"question": "Vad visade sig vara stulet när Nicolas Cage köpte det på auktion?", "answer": "En dinosaurieskalle", "decoys": ["Draculas kista", "En mumies fot"]},
+      {"question": "Vad jobbade Christopher Walken med en sommar som tonåring?", "answer": "Lejontämjare", "decoys": ["Balsamerare", "Nunna i en nöjespark"]},
+      {"question": "Vad införde tsar Peter den store skatt på?", "answer": "Skägg", "decoys": ["Snarkning", "Otrohet"]}
+    ]
+  },
+  {
+    "title": "Det var inte meningen",
+    "mode": "party",
+    "game": "bluff",
+    "description": "Uppfinningar, floppar och produkter som blev något helt annat.",
+    "questions": [
+      {"question": "Vad var Viagra tänkt att hjälpa mot från början?", "answer": "Kärlkramp", "decoys": ["Håravfall", "Sjösjuka"]},
+      {"question": "Vad användes Play-Doh till innan det blev en leksak?", "answer": "Rengöra tapeter", "decoys": ["Täta fönster", "Fånga råttor"]},
+      {"question": "Vilken produkt floppade Harley-Davidson med på 1990-talet?", "answer": "Parfym", "decoys": ["Barnvagnar", "Yoghurt"]},
+      {"question": "Vad uppfanns föregångaren till motorsågen för?", "answer": "Förlossningar", "decoys": ["Isskulpturer", "Slakt av valar"]},
+      {"question": "Vad användes löpbandet till på 1800-talet?", "answer": "Straffa fångar", "decoys": ["Träna hästar", "Bota hysteri"]},
+      {"question": "Vad sålde Samsung när företaget startade 1938?", "answer": "Torkad fisk", "decoys": ["Löständer", "Cyklar"]},
+      {"question": "Vad skulle Burger Kings parfym Flame dofta?", "answer": "Grillat kött", "decoys": ["Brinnande däck", "Nyfriterad lök"]},
+      {"question": "Vad försökte Hennig Brand göra guld av när han upptäckte fosfor 1669?", "answer": "Urin", "decoys": ["Äggulor", "Getspillning"]},
+      {"question": "Vad var Microsofts skrotade projekt iLoo från 2003?", "answer": "En bajamaja med internet", "decoys": ["En talande toalettborste", "Ett datorspel för gravida"]},
+      {"question": "Vad filmade världens första webbkamera?", "answer": "En kaffebryggare", "decoys": ["En sovande professor", "En guldfisk"]}
+    ]
+  },
+  {
+    "title": "Världsmästare i skit",
+    "mode": "party",
+    "game": "bluff",
+    "description": "Märkliga tävlingar och ord som borde finnas på svenska.",
+    "questions": [
+      {"question": "Vad vinner man i VM i kärringkånk i finska Sonkajärvi?", "answer": "Fruns vikt i öl", "decoys": ["En skilsmässa", "En bastu"]},
+      {"question": "Vad jagar man nerför den branta Cooper's Hill i England?", "answer": "En ost", "decoys": ["En gris", "En naken präst"]},
+      {"question": "Vad började man tävla i att kasta i finska Nyslott år 2000?", "answer": "Mobiltelefoner", "decoys": ["Lösgommar", "Bastuaggregat"]},
+      {"question": "Vad sköt man på under OS i Paris 1900?", "answer": "Levande duvor", "decoys": ["Vinflaskor", "Porträtt av tyskar"]},
+      {"question": "Vad kunde man också vinna OS-medalj i mellan 1912 och 1948?", "answer": "Konst", "decoys": ["Matlagning", "Armbrytning"]},
+      {"question": "Vad fick maratonvinnaren Thomas Hicks av sina tränare under OS-loppet 1904?", "answer": "Råttgift och konjak", "decoys": ["Kokain och korv", "Kaffe och ett lavemang"]},
+      {"question": "Var hålls VM i snorkling i walesiska Llanwrtyd Wells?", "answer": "I en torvmosse", "decoys": ["I ett ölkar", "I en kyrkdamm"]},
+      {"question": "Vad betyder det japanska ordet \"tsundoku\"?", "answer": "Att köpa böcker man aldrig läser", "decoys": ["Att ångra en frisyr", "Att låtsas sova på tåget"]},
+      {"question": "Vad betyder det finska ordet \"kalsarikännit\"?", "answer": "Att supa ensam hemma i kalsongerna", "decoys": ["Att bada bastu med sitt ex", "Att tappa byxorna offentligt"]},
+      {"question": "Vad betyder det tyska ordet \"Kummerspeck\", ordagrant \"sorgfläsk\"?", "answer": "Kilon man har tröstätit på sig", "decoys": ["Mat på en begravning", "En otrogen make"]}
+    ]
+  }
+]

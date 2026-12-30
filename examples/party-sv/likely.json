@@ -1,0 +1,182 @@
+[
+  {
+    "title": "Vem är värst på fyllan?",
+    "mode": "party",
+    "game": "likely",
+    "description": "Peka ut kvällens största katastrof.",
+    "questions": [
+      {"question": "Vem är först att spy ikväll?"},
+      {"question": "Vem skulle ringa sitt ex klockan tre på natten?"},
+      {"question": "Vem har störst chans att vakna i fel stad?"},
+      {"question": "Vem skulle bli utslängd innan de ens kommit in?"},
+      {"question": "Vem börjar gråta efter tredje glaset?"},
+      {"question": "Vem skulle försöka slåss med en dörrvakt och förlora?"},
+      {"question": "Vem tar av sig kläderna först?"},
+      {"question": "Vem skulle bjuda hem hela krogen på efterfest?"},
+      {"question": "Vem påstår sig vara nykter men kan inte stå upp?"},
+      {"question": "Vem skulle somna på toaletten med byxorna nere?"}
+    ]
+  },
+  {
+    "title": "Snuskhummern",
+    "mode": "party",
+    "game": "likely",
+    "description": "Vem i gruppen har minst skam i kroppen?",
+    "questions": [
+      {"question": "Vem har den konstigaste sökhistoriken?"},
+      {"question": "Vem skulle råka skicka en nakenbild till chefen?"},
+      {"question": "Vem har flest hemligheter i nattduksbordet?"},
+      {"question": "Vem är högljuddast i sängen?"},
+      {"question": "Vem skulle tjäna mest på OnlyFans?"},
+      {"question": "Vem har haft sex på det konstigaste stället?"},
+      {"question": "Vem skulle bli igenkänd på en swingersklubb?"},
+      {"question": "Vem skulle börja skratta mitt under sex?"},
+      {"question": "Vem har legat med någon och glömt namnet?"},
+      {"question": "Vem ljuger om hur många de har legat med?"}
+    ]
+  },
+  {
+    "title": "Dejtingkatastrofen",
+    "mode": "party",
+    "game": "likely",
+    "description": "Vem borde inte få ha Tinder?",
+    "questions": [
+      {"question": "Vem skulle bli kär på första dejten?"},
+      {"question": "Vem ghostar folk utan att skämmas?"},
+      {"question": "Vem skulle ta med sin mamma på dejt?"},
+      {"question": "Vem stalkar dejten fem år bakåt på Instagram?"},
+      {"question": "Vem skulle gå tillbaka till det sämsta exet?"},
+      {"question": "Vem skulle gifta sig i Las Vegas med en främling?"},
+      {"question": "Vem skulle smita från notan?"},
+      {"question": "Vem har sämst smak när det gäller partners?"},
+      {"question": "Vem skulle bli lurad på pengar av en falsk prins?"},
+      {"question": "Vem skulle göra slut med en emoji?"}
+    ]
+  },
+  {
+    "title": "Kriminella tendenser",
+    "mode": "party",
+    "game": "likely",
+    "description": "Vem hamnar i fängelse först?",
+    "questions": [
+      {"question": "Vem skulle komma undan med mord?"},
+      {"question": "Vem skulle tjalla först i ett polisförhör?"},
+      {"question": "Vem skulle klanta till det perfekta bankrånet?"},
+      {"question": "Vem har snott mest från ett hotell?"},
+      {"question": "Vem skulle bli gängledare i fängelset?"},
+      {"question": "Vem skulle starta en sekt?"},
+      {"question": "Vem skulle skattefuska och åka fast direkt?"},
+      {"question": "Vem skulle hjälpa dig att gömma ett lik utan att ställa frågor?"},
+      {"question": "Vem har en hemlig identitet?"},
+      {"question": "Vem skulle bli efterlyst av misstag?"}
+    ]
+  },
+  {
+    "title": "Jobbiga kollegor",
+    "mode": "party",
+    "game": "likely",
+    "description": "Vem borde ha fått sparken för länge sedan?",
+    "questions": [
+      {"question": "Vem gör minst på jobbet men klagar mest?"},
+      {"question": "Vem skulle ligga med chefen för en löneförhöjning?"},
+      {"question": "Vem skulle somna under ett viktigt möte?"},
+      {"question": "Vem sjukar sig oftast på en måndag?"},
+      {"question": "Vem skulle få sparken första dagen?"},
+      {"question": "Vem stjäl andras mat ur kylen?"},
+      {"question": "Vem skulle göra bort sig värst på julbordet?"},
+      {"question": "Vem ljuger mest på sitt cv?"},
+      {"question": "Vem skulle bli den värsta chefen?"},
+      {"question": "Vem skulle svara alla på ett mejl med något helt olämpligt?"}
+    ]
+  },
+  {
+    "title": "Apokalypsen",
+    "mode": "party",
+    "game": "likely",
+    "description": "Världen går under. Vem är till minst nytta?",
+    "questions": [
+      {"question": "Vem dör först i en zombieapokalyps?"},
+      {"question": "Vem skulle äta upp de andra först?"},
+      {"question": "Vem skulle offra gruppen för att rädda sig själv?"},
+      {"question": "Vem skulle överleva av ren tur?"},
+      {"question": "Vem skulle gråta mest över att wifi försvann?"},
+      {"question": "Vem skulle utropa sig själv till diktator?"},
+      {"question": "Vem skulle försöka ligga med en utomjording?"},
+      {"question": "Vem skulle ha packat helt fel saker?"},
+      {"question": "Vem skulle inte märka att världen hade gått under?"},
+      {"question": "Vem skulle vi andra äta först?"}
+    ]
+  },
+  {
+    "title": "Pinsamt värre",
+    "mode": "party",
+    "game": "likely",
+    "description": "Vem har mest att skämmas över?",
+    "questions": [
+      {"question": "Vem fiser och skyller på någon annan?"},
+      {"question": "Vem har bajsat på sig i vuxen ålder?"},
+      {"question": "Vem skulle vinka tillbaka till någon som vinkade till en annan?"},
+      {"question": "Vem googlar sig själv oftast?"},
+      {"question": "Vem skulle ramla på sitt eget bröllop?"},
+      {"question": "Vem kissar i duschen och är stolt över det?"},
+      {"question": "Vem skulle fastna i ett plagg i provrummet?"},
+      {"question": "Vem byter kalsonger eller trosor mer sällan än de borde?"},
+      {"question": "Vem har skickat skitsnack till personen det handlade om?"},
+      {"question": "Vem övar på samtal framför spegeln?"}
+    ]
+  },
+  {
+    "title": "Rik, känd och olidlig",
+    "mode": "party",
+    "game": "likely",
+    "description": "Vem klarar framgång sämst?",
+    "questions": [
+      {"question": "Vem skulle göra av med en lottovinst på en månad?"},
+      {"question": "Vem skulle bli kändis genom en skandal?"},
+      {"question": "Vem skulle vara mest outhärdlig som rik?"},
+      {"question": "Vem skulle vara med i Paradise Hotel?"},
+      {"question": "Vem skulle åka ut först i Robinson?"},
+      {"question": "Vem skulle bli cancellerad först?"},
+      {"question": "Vem skulle göra den sämsta låten i Melodifestivalen?"},
+      {"question": "Vem skulle köpa en tiger?"},
+      {"question": "Vem skulle låtsas inte känna oss andra längre?"},
+      {"question": "Vem skulle skriva en självbiografi full av lögner?"}
+    ]
+  },
+  {
+    "title": "Gammal och bitter",
+    "mode": "party",
+    "game": "likely",
+    "description": "Hur ser framtiden ut för gänget?",
+    "questions": [
+      {"question": "Vem blir den argaste pensionären?"},
+      {"question": "Vem skriver flest arga lappar i tvättstugan?"},
+      {"question": "Vem gifter sig flest gånger?"},
+      {"question": "Vem får en trettioårskris som aldrig går över?"},
+      {"question": "Vem raggar på personalen på äldreboendet?"},
+      {"question": "Vem köper motorcykel mitt i livet och ångrar sig?"},
+      {"question": "Vem blir begravd med sin telefon?"},
+      {"question": "Vem spökar för de andra efter sin död?"},
+      {"question": "Vem är redan 80 år på insidan?"},
+      {"question": "Vem glömmer sina egna barn på IKEA?"}
+    ]
+  },
+  {
+    "title": "Vänner för livet, kanske",
+    "mode": "party",
+    "game": "likely",
+    "description": "Den här rundan kan förstöra gruppen.",
+    "questions": [
+      {"question": "Vem är alltid sen och skyller på trafiken?"},
+      {"question": "Vem är sämst på att hålla en hemlighet?"},
+      {"question": "Vem är aldrig den som betalar först?"},
+      {"question": "Vem pratar mest skit när någon har gått hem?"},
+      {"question": "Vem skulle du inte låna ut pengar till?"},
+      {"question": "Vem är gruppens mamma, vare sig vi vill eller inte?"},
+      {"question": "Vem har alltid rätt, enligt sig själv?"},
+      {"question": "Vem svarar på sms efter tre veckor?"},
+      {"question": "Vem skulle du minst av allt vilja dela tält med?"},
+      {"question": "Vem kommer att bli sur över resultatet i det här spelet?"}
+    ]
+  }
+]
