@@ -8,17 +8,23 @@ const { Server } = require('socket.io');
 const { QuizStore } = require('./lib/store');
 const { normalizeQuiz, QuizError } = require('./lib/quiz');
 const { GameManager } = require('./lib/game');
+const { Speech } = require('./lib/speech');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 // Optional: force the public URL used in QR codes (otherwise the browser's origin is used).
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
+// Folder with the voice model, and which of its voices reads the questions (M1-M5, F1-F5).
+const speech = new Speech({
+  modelDir: process.env.VOICE_MODEL_DIR || path.join(__dirname, 'voice-model'),
+  voice: process.env.VOICE,
+});
 
 const store = new QuizStore(DATA_DIR);
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000 });
-const games = new GameManager(io);
+const games = new GameManager(io, speech);
 
 app.disable('x-powered-by');
 app.set('trust proxy', true);
@@ -30,7 +36,7 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 
 app.get('/healthz', (req, res) => res.json({ ok: true, games: games.games.size }));
 
-app.get('/api/config', (req, res) => res.json({ publicUrl: PUBLIC_URL }));
+app.get('/api/config', (req, res) => res.json({ publicUrl: PUBLIC_URL, voice: speech.available }));
 
 app.get('/api/quizzes', wrap(async (req, res) => {
   res.json(await store.list());
@@ -115,12 +121,13 @@ io.on('connection', (socket) => {
     return g && g.hostSocket && g.hostSocket.id === socket.id ? g : null;
   };
 
-  socket.on('host:create', async ({ quizId } = {}, cb) => {
+  socket.on('host:create', async ({ quizId, voice } = {}, cb) => {
     try {
       const quiz = await store.get(String(quizId || ''));
       if (!quiz) return ack(cb, { ok: false, error: 'Quiz not found' });
       const g = games.create(quiz);
       g.attachHost(socket);
+      g.setVoice(voice);
       ack(cb, { ok: true, pin: g.pin, hostToken: g.hostToken, state: g.hostState() });
     } catch (e) {
       console.error(e);
@@ -134,6 +141,13 @@ io.on('connection', (socket) => {
     g.attachHost(socket);
     ack(cb, { ok: true, pin: g.pin, state: g.hostState() });
     g.replayForHost();
+  });
+
+  socket.on('host:voice', ({ on } = {}, cb) => {
+    const g = hostGame();
+    if (!g) return ack(cb, { ok: false });
+    g.setVoice(on);
+    ack(cb, { ok: true });
   });
 
   socket.on('host:start', (_, cb) => {
@@ -213,7 +227,8 @@ async function seed() {
   }
 }
 
-seed().finally(() => {
+const voiceOff = /^(off|none|false|0)$/i.test(process.env.VOICE || '');
+Promise.allSettled([seed(), voiceOff ? null : speech.load()]).then(() => {
   server.listen(PORT, () => console.log(`YeetQuiz listening on :${PORT} (data in ${DATA_DIR})`));
 });
 

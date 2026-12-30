@@ -11,6 +11,8 @@ services:
       # Optional: public URL used in the join QR code, e.g. https://quiz.example.com
       # Leave empty to use whatever address the host screen was opened on.
       - PUBLIC_URL=${PUBLIC_URL:-}
+      # Optional: the voice that reads questions aloud. M1-M5 are male, F1-F5 female, off disables it.
+      - VOICE=${VOICE:-M1}
     # Coolify's proxy reaches the container directly, so no host port is needed.
     # For running it yourself without Coolify, uncomment:
     # ports:
@@ -18,7 +20,7 @@ services:
     volumes:
       - quiz-data:/data
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/healthz"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 30s
       timeout: 5s
       retries: 3

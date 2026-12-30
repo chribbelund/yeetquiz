@@ -1,4 +1,11 @@
-FROM node:22-alpine
+# The voice that reads questions aloud, in its own stage so it stays cached.
+FROM node:22-slim AS voice
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl bzip2
+COPY scripts/fetch-voice.sh /
+RUN /fetch-voice.sh /voice-model
+
+# Debian rather than Alpine: the speech library needs glibc.
+FROM node:22-slim
 
 ENV NODE_ENV=production \
     PORT=3000 \
@@ -8,6 +15,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
+COPY --from=voice /voice-model ./voice-model
 COPY server.js ./
 COPY lib ./lib
 COPY public ./public
@@ -20,6 +28,6 @@ EXPOSE 3000
 VOLUME ["/data"]
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD wget -qO- http://127.0.0.1:3000/healthz > /dev/null || exit 1
+  CMD node -e "fetch('http://127.0.0.1:3000/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
 
 CMD ["node", "server.js"]

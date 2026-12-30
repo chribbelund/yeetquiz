@@ -17,6 +17,7 @@
       <span class="spacer"></span>
       <button class="btn-sm btn-ghost" id="fsBtn" title="Fullscreen">⛶</button>
       <button class="btn-sm btn-ghost hidden" id="endBtn">End game</button>
+      <button class="btn-sm btn-ghost hidden" id="muteBtn"></button>
     </div>
     <div class="stage-main" id="view"><div class="spinner"></div></div>
   </div>
@@ -35,6 +36,47 @@
   const seenPlayers = new Set();
 
   const SESSION_KEY = 'yeetquiz:host';
+
+  // ---------- reading questions aloud (this screen only) ----------
+
+  const MUTE_KEY = 'yeetquiz:muted';
+  let muted = localStorage.getItem(MUTE_KEY) === '1';
+  let audioCtx = null;
+  let speaking = null;
+  let speakId = 0;
+
+  // Browsers only allow sound after a click or key press on the page.
+  function unlockAudio() {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
+  }
+  ['click', 'keydown'].forEach((ev) => document.addEventListener(ev, unlockAudio));
+
+  function stopSpeech() {
+    speakId += 1;
+    if (speaking) { speaking.stop(); speaking = null; }
+  }
+
+  async function playSpeech(wav) {
+    stopSpeech();
+    const id = speakId;
+    if (muted || !audioCtx || audioCtx.state !== 'running') return;
+    try {
+      const buffer = await audioCtx.decodeAudioData(wav);
+      if (id !== speakId) return; // muted or moved on while decoding
+      speaking = audioCtx.createBufferSource();
+      speaking.buffer = buffer;
+      speaking.connect(audioCtx.destination);
+      speaking.start();
+    } catch (e) { console.warn('Could not play the question', e); }
+  }
+
+  function renderMute() {
+    const label = muted ? 'Read questions aloud' : 'Mute the voice';
+    $('#muteBtn').textContent = muted ? '🔇' : '🔊';
+    $('#muteBtn').title = label;
+    $('#muteBtn').setAttribute('aria-label', label);
+  }
 
   function setView(html) {
     if (stopTimer) { stopTimer(); stopTimer = null; }
@@ -117,6 +159,7 @@
   }
 
   function showIntro(d) {
+    stopSpeech();
     progress(d);
     setView(`
       <div class="pill">Question ${d.index + 1} of ${d.total}</div>
@@ -125,11 +168,19 @@
       <div class="progress-bar" style="max-width:600px"><div id="introBar"></div></div>
       ${nextButton('Skip')}`);
     bindNext();
+    introTime(d);
+  }
+
+  // Also sent on its own when the voice needs longer than the normal intro.
+  let introRun = 0;
+  function introTime({ introMs }) {
     const bar = $('#introBar');
+    if (!bar) return;
+    const run = ++introRun;
     const t0 = Date.now();
     const tick = () => {
-      if (!bar.isConnected) return;
-      const p = Math.max(0, 1 - (Date.now() - t0) / d.introMs);
+      if (!bar.isConnected || run !== introRun) return;
+      const p = Math.max(0, 1 - (Date.now() - t0) / introMs);
       bar.style.transform = `scaleX(${p})`;
       if (p > 0) requestAnimationFrame(tick);
     };
@@ -144,6 +195,7 @@
   }
 
   function showQuestion(d) {
+    stopSpeech();
     progress(d);
     setView(`
       <div class="q-text">${esc(d.question)}</div>
@@ -234,15 +286,18 @@
 
   socket.on('lobby:players', (d) => { if (game) { if ($('#lobby')) showLobby(d.players, d.locked); } });
   socket.on('game:intro', showIntro);
+  socket.on('game:introTime', introTime);
+  socket.on('game:speak', (d) => playSpeech(d.wav));
   socket.on('game:question', showQuestion);
   socket.on('game:answered', (d) => { const el = $('#answeredNum'); if (el) el.textContent = d.answered; });
   socket.on('game:reveal', showReveal);
   socket.on('game:leaderboard', showLeaderboard);
   socket.on('game:podium', showPodium);
-  socket.on('game:ended', () => { sessionStorage.removeItem(SESSION_KEY); });
-  socket.on('host:replaced', () => showError('This game was opened in another tab.'));
+  socket.on('game:ended', () => { stopSpeech(); sessionStorage.removeItem(SESSION_KEY); });
+  socket.on('host:replaced', () => { stopSpeech(); showError('This game was opened in another tab.'); });
 
   function onGame(res) {
+    emit('host:voice', { on: !muted });
     $('#pinPill').textContent = `PIN ${game.pin}`;
     $('#pinPill').classList.remove('hidden');
     $('#endBtn').classList.remove('hidden');
@@ -259,7 +314,7 @@
     }
     if (game) return; // already hosting but resume failed -> game is gone
     if (!quizId) return showError('No quiz selected.');
-    const res = await emit('host:create', { quizId });
+    const res = await emit('host:create', { quizId, voice: !muted });
     if (!res.ok) return showError(res.error || 'Could not create game');
     game = { pin: res.pin, hostToken: res.hostToken, quizId };
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(game));
@@ -270,7 +325,8 @@
     if (game) {
       const res = await emit('host:resume', game);
       if (!res.ok) { sessionStorage.removeItem(SESSION_KEY); showError('This game has ended.'); }
-      else if (res.state.state === 'lobby') { $('#lobby')?.remove(); showLobby(res.state.players, res.state.locked); }
+      else emit('host:voice', { on: !muted });
+      if (res.ok && res.state.state === 'lobby') { $('#lobby')?.remove(); showLobby(res.state.players, res.state.locked); }
       return;
     }
     connect();
@@ -282,6 +338,13 @@
     sessionStorage.removeItem(SESSION_KEY);
     location.href = '/';
   });
+  $('#muteBtn').addEventListener('click', () => {
+    muted = !muted;
+    localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+    renderMute();
+    if (muted) stopSpeech();
+    emit('host:voice', { on: !muted });
+  });
   $('#fsBtn').addEventListener('click', () => {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen?.().catch(() => {});
@@ -290,8 +353,10 @@
     if (game && !confirm('Leave this game? It keeps running for 15 minutes so you can come back.')) e.preventDefault();
   });
 
+  renderMute();
+
   // Load config (public URL for the QR code) before opening the socket.
-  api('/api/config').then((c) => { publicUrl = c.publicUrl || ''; }).catch(() => {}).finally(() => socket.connect());
+  api('/api/config').then((c) => { publicUrl = c.publicUrl || ''; $('#muteBtn').classList.toggle('hidden', !c.voice); }).catch(() => {}).finally(() => socket.connect());
   </script>
 </body>
 </html>

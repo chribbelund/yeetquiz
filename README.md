@@ -7,6 +7,7 @@ A self-hosted live quiz game. The host puts the quiz on a big screen and players
 - Players join by QR code or PIN, and rejoin on their own after a reload or a dropped connection
 - Each question goes: intro, timed answers, answer chart, leaderboard. The game ends on a podium.
 - Players see whether they were right, their points, their streak, their rank and the gap to the player ahead
+- A male voice reads each question aloud on the host screen, in Swedish or English, with a mute button in the top right corner
 - Built for phones first
 
 ## Deploy on Coolify
@@ -30,8 +31,23 @@ Uncomment the `ports:` section in `docker-compose.yml` to reach it at http://loc
 ### Run without Docker
 
 ```bash
-npm install && npm start
+npm install && npm run fetch-voice && npm start
 ```
+
+`npm run fetch-voice` downloads the voice model (about 130 MB). Without it the game works the same, just silently.
+
+## Reading questions aloud
+
+The host screen reads each question aloud, and answers open once it has been read. Players' phones stay silent. The 🔊 button in the top right corner of the host screen mutes the voice, and the browser remembers the choice.
+
+The voice is [Supertonic 3](https://github.com/supertone-inc/supertonic), an open model that runs on the server's CPU through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). Nothing is sent to a speech service. The app works out from the quiz text whether it is in Swedish or English. The Docker image includes the model, and it needs about 400 MB of extra memory while running.
+
+| Variable | Notes |
+|---|---|
+| `VOICE` | `M1` to `M5` are male (default `M1`), `F1` to `F5` are female. `off` turns the feature off and saves the memory |
+| `VOICE_MODEL_DIR` | Folder with the voice model. Default `voice-model` in the project |
+
+The model's weights are under the OpenRAIL-M license, which allows commercial use but rules out some uses, such as impersonating people.
 
 ## Quiz JSON format
 
@@ -80,6 +96,7 @@ A correct answer scores between 1000 points (answered instantly) and 500 points 
 
 - `server.js`: Express REST API (`/api/quizzes`), the QR code endpoint, static files and Socket.IO
 - `lib/game.js`: the live game in memory (lobby, intro, question, reveal, leaderboard, podium)
+- `lib/speech.js`: makes the audio for each question
 - `lib/quiz.js`: checks and cleans up quiz JSON
 - `lib/store.js`: one JSON file per quiz in `DATA_DIR/quizzes`
 - `public/`: plain HTML, CSS and JS with no build step (`index`, `edit`, `host`, `play`)

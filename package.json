@@ -6,6 +6,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
+    "fetch-voice": "sh scripts/fetch-voice.sh",
     "dev": "node --watch server.js"
   },
   "engines": {
@@ -14,6 +15,7 @@
   "dependencies": {
     "express": "^4.21.2",
     "qrcode": "^1.5.4",
+    "sherpa-onnx-node": "^2.0.4",
     "socket.io": "^4.8.1"
   }
 }
