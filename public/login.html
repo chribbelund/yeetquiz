@@ -29,7 +29,7 @@
   function nextPage() {
     try {
       const u = new URL(params.get('next') || '/', location.origin);
-      if (u.origin === location.origin && u.pathname !== '/login') return u.pathname + u.search;
+      if (u.origin === location.origin && u.pathname !== '/login') return u.href; // whole: a path like //evil.example would leave the site
     } catch (_) { /* fall through */ }
     return '/';
   }

@@ -12,7 +12,7 @@ const { createAuth, ensureAdmin } = require('./lib/auth');
 const { createMailer } = require('./lib/mail');
 const { Library, LibraryError } = require('./lib/library');
 const { createRoutes } = require('./lib/routes');
-const { securityHeaders, counter } = require('./lib/security');
+const { securityHeaders, ownOrigin, counter } = require('./lib/security');
 const { QuizError } = require('./lib/quiz');
 const { GameManager } = require('./lib/game');
 
@@ -116,7 +116,9 @@ io.on('connection', (socket) => {
     if (typeof quizId !== 'string') return ack(cb, { ok: false, error: 'Quiz not found' });
     try {
       if (!await mayHost(proxyaddr(socket.request, app.get('trust proxy fn')))) return ack(cb, { ok: false, error: 'Too many games started. Wait a few minutes and try again.' });
-      const quiz = library.play(quizId, await accounts.userFor(socket.handshake.headers));
+      // Browsers let any page open a WebSocket here, so only our own pages act as the signed-in user.
+      const { headers } = socket.handshake;
+      const quiz = library.play(quizId, ownOrigin(headers, config.publicUrl) ? await accounts.userFor(headers) : null);
       if (!quiz) return ack(cb, { ok: false, error: 'Quiz not found. If it is one of yours, sign in first.' });
       if (!socket.connected) return undefined; // left while we looked
       hostGame()?.detachHost(socket); // one game per socket

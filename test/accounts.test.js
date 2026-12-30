@@ -179,6 +179,20 @@ test('the first admin is only made once, and make-admin.js gets you back in', as
   } finally { await second.stop(); }
 });
 
+test('a banned admin does not count as the last one', async () => {
+  const site = await startServer();
+  try {
+    const admin = await site.admin();
+    await site.user('Second');
+    const { id } = (await admin.get('/api/admin/users?q=second')).data.users[0];
+    await admin.put(`/api/admin/users/${id}/admin`);
+    await admin.put(`/api/admin/users/${id}/ban`);
+    assert.equal((await admin.post('/api/auth/delete-user', { password: ADMIN.password })).status, 400);
+    await admin.del(`/api/admin/users/${id}/ban`);
+    assert.equal((await admin.post('/api/auth/delete-user', { password: ADMIN.password })).status, 200);
+  } finally { await site.stop(); }
+});
+
 test('it runs without any configuration', async () => {
   const bare = await startServer({ env: { ADMIN_EMAIL: '', ADMIN_PASSWORD: '' } });
   try {
@@ -210,6 +224,12 @@ test('with email on, addresses are confirmed and passwords can be reset', async 
     assert.equal(again.status, 200);
     await mail.next(/already have/);
 
+    // a name that is refused is refused for every address
+    for (const email of [account.email, 'nobody@example.com']) {
+      const res = await site.browser().post('/api/auth/sign-up/email', { ...account, email, name: 'admin' }, { origin: 'https://quiz.example.com' });
+      assert.equal(res.status, 400, email);
+    }
+
     // the link in the mail never follows a forged Host header
     await b.post('/api/auth/request-password-reset', { email: account.email }, { origin: 'https://quiz.example.com', 'x-forwarded-host': 'evil.example' });
     const reset = new URL((await mail.next(/Choose a new/)).match(/https:\/\/\S+/)[0]);
@@ -220,6 +240,22 @@ test('with email on, addresses are confirmed and passwords can be reset', async 
     assert.equal((await call('reset-password', { token, newPassword: 'brand new password 2' })).status, 400);
     assert.equal((await call('sign-in/email', { email: account.email, password: 'brand new password' })).status, 200);
   } finally { await site.stop(); mail.close(); }
+});
+
+test('answers do not wait for the mail server, which would give away who has an account', async () => {
+  const sockets = [];
+  const silent = net.createServer((c) => { sockets.push(c); c.on('error', () => {}); });
+  await new Promise((resolve) => { silent.listen(0, '127.0.0.1', resolve); });
+  const site = await startServer({ env: { PUBLIC_URL: 'https://quiz.example.com', SMTP_HOST: '127.0.0.1', SMTP_PORT: String(silent.address().port), SMTP_FROM: 'quiz@example.com' } });
+  try {
+    const answer = site.browser().post('/api/auth/request-password-reset', { email: ADMIN.email }, { origin: 'https://quiz.example.com' });
+    const late = new Promise((resolve) => { setTimeout(resolve, 5000, { status: 'too late' }).unref(); });
+    assert.equal((await Promise.race([answer, late])).status, 200);
+  } finally {
+    sockets.forEach((c) => c.destroy());
+    silent.close();
+    await site.stop();
+  }
 });
 
 // Just enough SMTP to receive mail.

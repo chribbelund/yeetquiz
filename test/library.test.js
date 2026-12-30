@@ -14,10 +14,10 @@ before(async () => { s = await startServer(); admin = await s.admin(); });
 after(() => s.stop());
 
 // Starts a game like the host page does, optionally with a browser's cookies.
-function host(server, quizId, browser) {
+function host(server, quizId, browser, headers = {}) {
   const socket = io(server.url, {
     transports: ['websocket'],
-    extraHeaders: browser ? { cookie: [...browser.jar].map(([k, v]) => `${k}=${v}`).join('; ') } : {},
+    extraHeaders: { ...headers, ...(browser && { cookie: [...browser.jar].map(([k, v]) => `${k}=${v}`).join('; ') }) },
   });
   return new Promise((resolve) => { socket.emit('host:create', { quizId }, (res) => { socket.close(); resolve(res); }); });
 }
@@ -41,6 +41,8 @@ test('a new quiz is private to its owner, also from admins', async () => {
   const q = await create(owner, 'Secret quiz');
   assert.deepEqual((await owner.get('/api/my/quizzes')).data.map((x) => x.id), [q.id]);
   assert.equal((await host(s, q.id, owner)).ok, true);
+  assert.equal((await host(s, q.id, owner, { origin: s.url })).ok, true);
+  assert.equal((await host(s, q.id, owner, { origin: 'https://sibling.example.com' })).ok, false);
   for (const b of [other, s.browser(), admin]) {
     assert.equal((await b.get(`/api/quizzes/${q.id}`)).status, 404);
     assert.equal((await host(s, q.id, b)).ok, false);

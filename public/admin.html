@@ -111,7 +111,7 @@
     dismiss: (q) => [null, 'DELETE', `/api/admin/quizzes/${q.id}/reports`],
     block: (q) => [`Take “${q.title}” out of the store?`, 'PUT', `/api/admin/quizzes/${q.id}/block`],
     unblock: (q) => [null, 'DELETE', `/api/admin/quizzes/${q.id}/block`],
-    site: (q) => [`Put a copy of “${q.title}” on the front page for everyone?`, 'PUT', `/api/admin/quizzes/${q.id}/site`],
+    site: (q) => [q.mine ? `Move “${q.title}” to the front page for everyone? It leaves your own quizzes and the store, and loses its upvotes.` : `Put a copy of “${q.title}” on the front page for everyone?`, 'PUT', `/api/admin/quizzes/${q.id}/site`],
     delete: (q) => [`Delete “${q.title}” for good, also for its owner?`, 'DELETE', `/api/quizzes/${q.id}`],
   };
   const USER_ACTIONS = {

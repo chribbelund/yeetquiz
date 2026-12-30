@@ -125,7 +125,7 @@ function quizGrid(grid, changed) {
       return '';
     },
     async site(q) {
-      const text = q.mine ? 'It moves out of your own quizzes.' : 'The site gets its own copy, which only admins can change.';
+      const text = q.mine ? `It moves out of your own quizzes${q.published ? ' and the store, and loses its upvotes' : ''}.` : 'The site gets its own copy, which only admins can change.';
       if (!confirm(`Show “${q.title}” on the front page for everyone? ${text}`)) return false;
       await api(`/api/admin/quizzes/${q.id}/site`, { method: 'PUT' });
       return 'It’s on the front page ✓';
