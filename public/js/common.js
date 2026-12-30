@@ -2,6 +2,12 @@
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
+// Suggested quiz types. Any other text works too.
+const QUIZ_TYPES = [
+  'General knowledge', 'Geography', 'History', 'Science', 'Nature', 'Sports',
+  'Music', 'Movies & TV', 'Gaming', 'Food & drink', 'Art & literature', 'Holidays',
+];
+
 function $(sel, root = document) { return root.querySelector(sel); }
 function $$(sel, root = document) { return [...root.querySelectorAll(sel)]; }
 
@@ -51,6 +57,7 @@ function exportable(q) {
   return {
     title: q.title,
     description: q.description || undefined,
+    type: q.type || undefined,
     coverImage: q.coverImage || undefined,
     questions: q.questions.map((x) => ({
       question: x.question,

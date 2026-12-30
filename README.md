@@ -3,6 +3,7 @@
 A self-hosted live quiz game. The host puts the quiz on a big screen and players join on their phones by scanning a QR code or typing a 6-digit PIN. Faster correct answers score more points, and a leaderboard shows between questions.
 
 - Create and edit quizzes in the browser (no accounts; every quiz is visible to everyone)
+- Search, filter and sort the quiz list by type, title or length, or let **Play random** pick a quiz from the ones you filtered
 - Import and export quizzes as JSON, with image links per question
 - Players join by QR code or PIN, and rejoin on their own after a reload or a dropped connection
 - Each question goes: intro, timed answers, answer chart, leaderboard. The game ends on a podium.
@@ -39,6 +40,7 @@ npm install && npm start
 {
   "title": "My quiz",
   "description": "Optional",
+  "type": "Geography",
   "coverImage": "https://example.com/cover.jpg",
   "questions": [
     {
@@ -62,6 +64,7 @@ npm install && npm start
 | Field | Notes |
 |---|---|
 | `title` | Required |
+| `type` | Optional topic, up to 40 characters, such as `"Gaming"` or `"History"`. Used to sort and filter the quiz list. `category` also works |
 | `questions[].question` | Required |
 | `questions[].answers` | 2–6 answers. Each one can be a string or `{ "text": "...", "correct": true }` |
 | `questions[].correct` | Index starting at 0, a list of indexes (any of them counts as correct), the answer text, or `true`/`false` for true/false questions |

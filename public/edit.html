@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#1b1035">
   <title>Edit quiz · YeetQuiz</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=2">
 </head>
 <body>
   <div class="sticky-bar">
@@ -22,6 +22,8 @@
     <div class="card" style="margin-bottom:18px">
       <label class="field"><span>Quiz title</span><input id="title" maxlength="120" placeholder="e.g. Friday Trivia"></label>
       <label class="field"><span>Description (optional)</span><input id="description" maxlength="500"></label>
+      <label class="field"><span>Quiz type (optional)</span><input id="type" maxlength="40" list="typeList" placeholder="e.g. Gaming" autocomplete="off"></label>
+      <datalist id="typeList"></datalist>
       <label class="field" style="margin-bottom:0"><span>Cover image link (optional)</span><input id="coverImage" type="url" placeholder="https://…"></label>
       <img id="coverPreview" class="img-preview hidden" alt="" referrerpolicy="no-referrer">
     </div>
@@ -34,13 +36,13 @@
     </div>
   </main>
 
-  <script src="/js/common.js"></script>
+  <script src="/js/common.js?v=2"></script>
   <script>
   'use strict';
   const params = new URLSearchParams(location.search);
   let quizId = params.get('id');
   let dirty = false;
-  let quiz = { title: '', description: '', coverImage: '', questions: [] };
+  let quiz = { title: '', description: '', type: '', coverImage: '', questions: [] };
   const TIMES = [5, 10, 15, 20, 30, 45, 60, 90, 120, 240];
 
   function newQuestion(tf = false) {
@@ -140,10 +142,11 @@
   function fillMeta() {
     $('#title').value = quiz.title;
     $('#description').value = quiz.description || '';
+    $('#type').value = quiz.type || '';
     $('#coverImage').value = quiz.coverImage || '';
     preview($('#coverPreview'), quiz.coverImage);
   }
-  ['title', 'description', 'coverImage'].forEach((f) => $(`#${f}`).addEventListener('input', (e) => {
+  ['title', 'description', 'type', 'coverImage'].forEach((f) => $(`#${f}`).addEventListener('input', (e) => {
     quiz[f] = e.target.value;
     dirty = true;
     if (f === 'coverImage') preview($('#coverPreview'), e.target.value.trim());
@@ -155,6 +158,7 @@
     return {
       title: quiz.title.trim(),
       description: (quiz.description || '').trim(),
+      type: (quiz.type || '').trim(),
       coverImage: (quiz.coverImage || '').trim(),
       questions: quiz.questions.map((q, qi) => {
         const keep = [];
@@ -191,6 +195,15 @@
   });
 
   window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  // Suggest the standard types plus any already used by other quizzes.
+  function fillTypes(extra = []) {
+    const seen = new Map();
+    [...QUIZ_TYPES, ...extra].forEach((t) => { if (t && !seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), t); });
+    $('#typeList').innerHTML = [...seen.values()].map((t) => `<option value="${esc(t)}"></option>`).join('');
+  }
+  fillTypes();
+  api('/api/quizzes').then((list) => fillTypes(list.map((q) => q.type))).catch(() => {});
 
   (async () => {
     if (quizId) {

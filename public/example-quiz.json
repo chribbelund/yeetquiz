@@ -1,6 +1,7 @@
 {
   "title": "World Wonders Warm-up",
   "description": "A short example quiz. Edit it, or import your own JSON.",
+  "type": "General knowledge",
   "coverImage": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e6/Paris_Night.jpg/640px-Paris_Night.jpg",
   "questions": [
     {
