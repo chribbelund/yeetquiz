@@ -132,13 +132,14 @@ io.on('connection', (socket) => {
     }
   });
 
-  on('host:create', async ({ quizId }, cb) => {
+  on('host:create', async ({ quizId, tab }, cb) => {
     if (typeof quizId !== 'string') return ack(cb, { ok: false, error: 'Quiz not found' });
     try {
       const quiz = await store.get(quizId);
       if (!quiz) return ack(cb, { ok: false, error: 'Quiz not found' });
+      hostGame()?.detachHost(socket); // one game per socket
       const g = games.create(quiz);
-      g.attachHost(socket);
+      g.attachHost(socket, tab);
       ack(cb, { ok: true, pin: g.pin, hostToken: g.hostToken, state: g.hostState() });
     } catch (e) {
       console.error(e);
@@ -146,10 +147,12 @@ io.on('connection', (socket) => {
     }
   });
 
-  on('host:resume', ({ pin, hostToken }, cb) => {
+  on('host:resume', ({ pin, hostToken, tab, takeOver }, cb) => {
     const g = games.get(pin);
     if (!g || g.hostToken !== hostToken) return ack(cb, { ok: false, error: 'Game not found' });
-    g.attachHost(socket);
+    // Another tab is hosting this game right now: let the host choose first.
+    if (!takeOver && g.hostedElsewhere(tab)) return ack(cb, { ok: false, busy: true });
+    g.attachHost(socket, tab);
     ack(cb, { ok: true, pin: g.pin, state: g.hostState() });
     g.replayForHost();
   });
