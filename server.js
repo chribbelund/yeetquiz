@@ -5,24 +5,34 @@ const http = require('http');
 const express = require('express');
 const QRCode = require('qrcode');
 const { Server } = require('socket.io');
-const { QuizStore } = require('./lib/store');
-const { normalizeQuiz, QuizError } = require('./lib/quiz');
+const proxyaddr = require('proxy-addr');
+const { readConfig } = require('./lib/config');
+const { openDatabase, migrate } = require('./lib/db');
+const { createAuth, ensureAdmin } = require('./lib/auth');
+const { createMailer } = require('./lib/mail');
+const { Library, LibraryError } = require('./lib/library');
+const { createRoutes } = require('./lib/routes');
+const { securityHeaders, counter } = require('./lib/security');
+const { QuizError } = require('./lib/quiz');
 const { GameManager } = require('./lib/game');
 
-const PORT = Number(process.env.PORT) || 3000;
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
-// Optional: force the public URL used in QR codes (otherwise the browser's origin is used).
-const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
+const config = readConfig();
+const PUBLIC_DIR = path.join(__dirname, 'public');
 
-const store = new QuizStore(DATA_DIR);
+// Set in boot(), before the server starts listening.
+let db;
+let library;
+let accounts;
+let routes;
+
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000 });
 const games = new GameManager(io);
 
 app.disable('x-powered-by');
-app.set('trust proxy', true);
-app.use(express.json({ limit: '5mb' }));
+app.set('trust proxy', config.trustProxy);
+app.use(securityHeaders(PUBLIC_DIR, config.publicUrl));
 
 // ---------- REST API ----------
 
@@ -30,47 +40,7 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 
 app.get('/healthz', (req, res) => res.json({ ok: true, games: games.games.size }));
 
-app.get('/api/config', (req, res) => res.json({ publicUrl: PUBLIC_URL }));
-
-app.get('/api/quizzes', wrap(async (req, res) => {
-  res.json(await store.list());
-}));
-
-app.get('/api/quizzes/:id', wrap(async (req, res) => {
-  const q = await store.get(req.params.id);
-  if (!q) return res.status(404).json({ error: 'Quiz not found' });
-  res.json(q);
-}));
-
-// Create one quiz, or import several at once by posting an array
-// (or { "quizzes": [...] }).
-app.post('/api/quizzes', wrap(async (req, res) => {
-  const body = req.body;
-  const list = Array.isArray(body) ? body : Array.isArray(body && body.quizzes) ? body.quizzes : null;
-  if (list) {
-    if (!list.length) throw new QuizError('No quizzes in the array');
-    const normalized = list.map((q, i) => {
-      try { return normalizeQuiz(q); } catch (e) { e.message = `Quiz ${i + 1}: ${e.message}`; throw e; }
-    });
-    const created = [];
-    for (const q of normalized) created.push(await store.create(q));
-    return res.status(201).json(created);
-  }
-  const created = await store.create(normalizeQuiz(body));
-  res.status(201).json(created);
-}));
-
-app.put('/api/quizzes/:id', wrap(async (req, res) => {
-  const updated = await store.update(req.params.id, normalizeQuiz(req.body));
-  if (!updated) return res.status(404).json({ error: 'Quiz not found' });
-  res.json(updated);
-}));
-
-app.delete('/api/quizzes/:id', wrap(async (req, res) => {
-  const ok = await store.remove(req.params.id);
-  if (!ok) return res.status(404).json({ error: 'Quiz not found' });
-  res.status(204).end();
-}));
+app.get('/api/config', (req, res) => res.json({ publicUrl: config.publicUrl }));
 
 app.get('/api/qr.svg', wrap(async (req, res) => {
   const data = String(req.query.data || '').slice(0, 500);
@@ -85,20 +55,27 @@ app.get('/api/games/:pin', (req, res) => {
   res.json({ pin: g.pin, title: g.quiz.title, state: g.state, joinable: !g.locked && g.state === 'lobby' });
 });
 
+// Accounts, quizzes, the quiz store and the admin panel: see lib/routes.js
+app.use('/api', (req, res, next) => routes(req, res, next));
+
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 // ---------- static frontend ----------
 
 // Pages must match the server's events, so browsers revalidate (cheap 304s).
-app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'], maxAge: 0 }));
+app.use(express.static(PUBLIC_DIR, { extensions: ['html'], maxAge: 0 }));
 // Short join link, handy for typing: /123456
 app.get('/:pin(\\d{6})', (req, res) => res.redirect(`/play?pin=${req.params.pin}`));
 
 app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
+  if (err instanceof LibraryError) return res.status(err.status).json({ error: err.message });
   if (err instanceof QuizError || err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: err.type === 'entity.parse.failed' ? 'Invalid JSON' : err.message });
   }
   if (err.type === 'entity.too.large') return res.status(413).json({ error: 'File too large (max 5 MB)' });
+  // refusals from Better Auth, and requests that Express could not read
+  const status = err.statusCode || err.status;
+  if (status >= 400 && status < 500) return res.status(status).json({ error: err.body?.message || 'Invalid request' });
   console.error(err);
   res.status(500).json({ error: 'Something went wrong' });
 });
@@ -109,6 +86,9 @@ function ack(cb, payload) {
   if (typeof cb === 'function') cb(payload);
 }
 
+// Hosting needs no account, so keep one address from filling the memory with games.
+const mayHost = counter(10, 60);
+
 io.on('connection', (socket) => {
   const hostGame = () => {
     const pin = socket.data.hostPin;
@@ -118,8 +98,9 @@ io.on('connection', (socket) => {
 
   socket.on('host:create', async ({ quizId } = {}, cb) => {
     try {
-      const quiz = await store.get(String(quizId || ''));
-      if (!quiz) return ack(cb, { ok: false, error: 'Quiz not found' });
+      if (!await mayHost(proxyaddr(socket.request, app.get('trust proxy fn')))) return ack(cb, { ok: false, error: 'Too many games started. Wait a few minutes and try again.' });
+      const quiz = library.play(String(quizId || ''), await accounts.userFor(socket.handshake.headers));
+      if (!quiz) return ack(cb, { ok: false, error: 'Quiz not found. If it is one of yours, sign in first.' });
       const g = games.create(quiz);
       g.attachHost(socket);
       ack(cb, { ok: true, pin: g.pin, hostToken: g.hostToken, state: g.hostState() });
@@ -207,27 +188,27 @@ io.on('connection', (socket) => {
 
 // ---------- boot ----------
 
-async function seed() {
-  if (!(await store.isEmpty())) return;
-  // Load every quiz in examples/ into a fresh, empty data folder.
-  const dir = path.join(__dirname, 'examples');
-  for (const f of require('fs').readdirSync(dir).filter((n) => n.endsWith('.json')).sort()) {
-    try {
-      await store.create(normalizeQuiz(require(path.join(dir, f))));
-      console.log(`Seeded example quiz ${f}`);
-    } catch (e) {
-      console.warn(`Could not seed ${f}:`, e.message);
-    }
-  }
+async function boot() {
+  db = openDatabase(config.dataDir);
+  const mailer = createMailer(config);
+  accounts = await createAuth({ db, config, mailer });
+  migrate(db);
+  library = new Library(db);
+  library.firstStart(config.dataDir, path.join(__dirname, 'examples'));
+  await ensureAdmin(accounts, config);
+  routes = createRoutes({ db, library, accounts, config, mailer });
+  if (!config.publicUrl) console.warn('PUBLIC_URL is not set. Set it to your https address, so sign-in cookies are only ever sent over https.');
+  server.listen(config.port, () => console.log(`YeetQuiz listening on :${config.port} (data in ${config.dataDir})`));
 }
 
-seed().finally(() => {
-  server.listen(PORT, () => console.log(`YeetQuiz listening on :${PORT} (data in ${DATA_DIR})`));
+boot().catch((e) => {
+  console.error('YeetQuiz could not start:', e);
+  process.exit(1);
 });
 
 const shutdown = () => {
   io.close();
-  server.close(() => process.exit(0));
+  server.close(() => { db?.close(); process.exit(0); });
   setTimeout(() => process.exit(0), 3000).unref();
 };
 process.on('SIGTERM', shutdown);

@@ -12,7 +12,7 @@
   <header class="topbar">
     <a class="logo" href="/"><span class="mark">⚡</span><span>YeetQuiz</span></a>
     <span class="spacer"></span>
-    <a class="btn btn-ghost btn-sm" href="/play">Join a game</a>
+    <nav id="nav"></nav>
   </header>
 
   <main class="container">
@@ -29,15 +29,31 @@
     </section>
 
     <div class="section-head">
-      <h2>Quizzes</h2>
+      <h2 id="mineTitle">Make your own</h2>
       <span class="spacer"></span>
-      <input class="search" id="search" type="search" placeholder="Search…" aria-label="Search quizzes">
       <button id="importBtn">⬆ Import JSON</button>
       <a class="btn btn-primary" href="/edit">＋ New quiz</a>
       <button class="btn-party" id="partyBtn">🎉 New party game</button>
     </div>
+    <p class="muted-light" id="mineNote">Hosting and playing need no account. <a href="/login">Sign in or create one</a> to make your own quizzes and share them.</p>
+    <div class="quiz-grid" id="mineGrid"></div>
+
+    <div class="section-head">
+      <h2>Ready to play</h2>
+      <span class="spacer"></span>
+      <input class="search" id="search" type="search" placeholder="Search…" aria-label="Search quizzes">
+    </div>
     <div class="quiz-grid" id="quizGrid"></div>
-    <div class="empty hidden" id="empty">No quizzes yet. Create one or import a JSON file.</div>
+    <div class="empty hidden" id="empty"></div>
+
+    <div id="storeTeaser" class="hidden">
+      <div class="section-head">
+        <h2>Popular in the quiz store</h2>
+        <span class="spacer"></span>
+        <a class="btn" href="/store">See all</a>
+      </div>
+      <div class="quiz-grid" id="storeGrid"></div>
+    </div>
   </main>
 
   <div class="modal-bg hidden" id="partyModal">
@@ -83,6 +99,7 @@
         <p style="color:var(--muted);font-size:14px">For a party game, add <code>"mode": "party"</code> and <code>"game"</code> next to the title. Examples to download: <a href="/party-game.json" download>duel</a>, <a href="/party-bluff.json" download>bluff</a>, <a href="/party-sketchy.json" download>sketch</a>, <a href="/party-likely.json" download>likely</a>.</p>
       </details>
       <div class="row">
+        <label class="check-row hidden" id="importSiteRow" style="margin:0"><input type="checkbox" id="importSite">Site-wide, for everyone</label>
         <span class="spacer"></span>
         <button class="btn-ghost" id="importCancel" style="color:var(--ink)">Cancel</button>
         <button class="btn-primary" id="importGo">Import</button>
@@ -91,9 +108,11 @@
   </div>
 
   <script src="/js/common.js?v=3"></script>
+  <script src="/js/account.js"></script>
   <script>
   'use strict';
-  let quizzes = [];
+  let mine = [];
+  let site = [];
 
   $('#joinForm').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -101,57 +120,39 @@
     location.href = pin ? `/play?pin=${pin}` : '/play';
   });
 
+  const mineGrid = quizGrid($('#mineGrid'), load);
+  const siteGrid = quizGrid($('#quizGrid'), load);
+  const storeGrid = quizGrid($('#storeGrid'), load);
+
   function render() {
     const term = $('#search').value.trim().toLowerCase();
-    const list = quizzes.filter((q) => !term || q.title.toLowerCase().includes(term) || (q.description || '').toLowerCase().includes(term));
+    const list = site.filter((q) => !term || q.title.toLowerCase().includes(term) || (q.description || '').toLowerCase().includes(term));
     $('#empty').classList.toggle('hidden', list.length > 0);
-    if (!quizzes.length) $('#empty').textContent = 'No quizzes yet. Create one or import a JSON file.';
-    else if (!list.length) $('#empty').textContent = 'No quizzes match your search.';
-    $('#quizGrid').innerHTML = list.map((q) => `
-      <article class="quiz-card">
-        <div class="cover">${q.coverImage ? `<img src="${esc(q.coverImage)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.nextElementSibling.hidden=false;this.remove()">` : ''}<span ${q.coverImage ? 'hidden' : ''}>${esc(q.title.slice(0, 1).toUpperCase())}</span></div>
-        <div class="body">
-          <h3>${esc(q.title)}</h3>
-          <div class="meta">${q.mode === 'party' ? `<span class="badge">${(PARTY_GAMES[q.game] || PARTY_GAMES.duel).icon} ${(PARTY_GAMES[q.game] || PARTY_GAMES.duel).name}</span> ${plural(q.questionCount, q.game === 'duel' || q.game === 'sketch' ? 'prompt' : 'question')}` : plural(q.questionCount, 'question')}</div>
-          ${q.description ? `<p class="desc">${esc(q.description)}</p>` : ''}
-        </div>
-        <div class="actions">
-          <a class="btn btn-primary" href="/host?quiz=${encodeURIComponent(q.id)}">▶ Host</a>
-          <a class="btn btn-sm btn-dark" href="/edit?id=${encodeURIComponent(q.id)}" title="Edit">✎</a>
-          <button class="btn-sm" data-export="${esc(q.id)}" title="Export JSON">⬇</button>
-          <button class="btn-sm" data-delete="${esc(q.id)}" title="Delete">🗑</button>
-        </div>
-      </article>`).join('');
+    $('#empty').textContent = site.length ? 'No quizzes match your search.' : 'No site-wide quizzes yet.';
+    siteGrid.show(list);
   }
 
   async function load() {
+    const { user } = await me;
     try {
-      quizzes = await api('/api/quizzes');
+      const [siteList, store, mineList] = await Promise.all([api('/api/quizzes'), api('/api/store'), user ? api('/api/my/quizzes') : []]);
+      site = siteList;
+      mine = mineList;
       render();
+      mineGrid.show(mine);
+      const others = store.quizzes.filter((q) => !q.mine).slice(0, 4);
+      $('#storeTeaser').classList.toggle('hidden', !others.length);
+      storeGrid.show(others);
+      if (user) {
+        $('#mineTitle').textContent = 'My quizzes';
+        $('#mineNote').textContent = 'You have no quizzes yet. Make one, import a JSON file or copy one below.';
+        $('#mineNote').classList.toggle('hidden', mine.length > 0);
+      }
     } catch (e) { toast(e.message, true); }
   }
+  me.then(({ user }) => $('#importSiteRow').classList.toggle('hidden', !user?.admin));
 
   $('#search').addEventListener('input', render);
-
-  $('#quizGrid').addEventListener('click', async (e) => {
-    const ex = e.target.closest('[data-export]');
-    const del = e.target.closest('[data-delete]');
-    if (ex) {
-      try {
-        const q = await api(`/api/quizzes/${ex.dataset.export}`);
-        downloadJson(`${slug(q.title)}.json`, exportable(q));
-      } catch (err) { toast(err.message, true); }
-    }
-    if (del) {
-      const q = quizzes.find((x) => x.id === del.dataset.delete);
-      if (!q || !confirm(`Delete "${q.title}"? This cannot be undone.`)) return;
-      try {
-        await api(`/api/quizzes/${q.id}`, { method: 'DELETE' });
-        toast('Quiz deleted');
-        load();
-      } catch (err) { toast(err.message, true); }
-    }
-  });
 
   // ----- party games -----
   const partyModal = $('#partyModal');
@@ -163,7 +164,11 @@
 
   // ----- import -----
   const modal = $('#importModal');
-  $('#importBtn').addEventListener('click', () => { modal.classList.remove('hidden'); });
+  async function openImport() {
+    if (!(await me).user) location.href = loginUrl();
+    else modal.classList.remove('hidden');
+  }
+  $('#importBtn').addEventListener('click', openImport);
   $('#importCancel').addEventListener('click', () => modal.classList.add('hidden'));
   modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.add('hidden'); });
   $('#importFile').addEventListener('change', async (e) => {
@@ -174,7 +179,7 @@
     let data;
     try { data = JSON.parse($('#importText').value); } catch (_) { return toast('That is not valid JSON.', true); }
     try {
-      const res = await api('/api/quizzes', { method: 'POST', body: data });
+      const res = await api(`/api/quizzes${$('#importSite').checked ? '?site=1' : ''}`, { method: 'POST', body: data });
       const n = Array.isArray(res) ? res.length : 1;
       toast(`Imported ${n} quiz${n === 1 ? '' : 'zes'}`);
       modal.classList.add('hidden');
@@ -191,7 +196,7 @@
     const f = e.dataTransfer.files[0];
     if (!f) return;
     $('#importText').value = await f.text();
-    modal.classList.remove('hidden');
+    openImport();
   });
 
   load();

@@ -1,4 +1,4 @@
-FROM node:22-alpine
+FROM node:24-alpine
 
 ENV NODE_ENV=production \
     PORT=3000 \
@@ -10,10 +10,11 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 COPY server.js ./
 COPY lib ./lib
+COPY scripts ./scripts
 COPY public ./public
 COPY examples ./examples
 
-RUN mkdir -p /data && chown -R node:node /data
+RUN mkdir -p /data && chown -R node:node /data && chmod 700 /data
 USER node
 
 EXPOSE 3000
