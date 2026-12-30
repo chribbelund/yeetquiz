@@ -1,0 +1,25 @@
+{
+  "title": "Terrible Artists",
+  "mode": "party",
+  "game": "sketch",
+  "rounds": 1,
+  "description": "Draw a secret title and fool your friends. 3 or more players.",
+  "questions": [
+    {"question": "A cat doing its taxes"},
+    {"question": "Grandma's first tattoo"},
+    {"question": "The last slice of pizza"},
+    {"question": "A ghost who is afraid of people"},
+    {"question": "Traffic jam on the moon"},
+    {"question": "A very proud potato"},
+    {"question": "The world's smallest wedding"},
+    {"question": "Shark at the dentist"},
+    {"question": "Monday morning"},
+    {"question": "A snowman on holiday"},
+    {"question": "The secret life of socks"},
+    {"question": "A dragon with a cold"},
+    {"question": "Too many bananas"},
+    {"question": "A horse riding a human"},
+    {"question": "Lost in the supermarket"},
+    {"question": "Dance like nobody is watching"}
+  ]
+}
