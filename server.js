@@ -140,7 +140,12 @@ io.on('connection', (socket) => {
     try {
       const quiz = await store.get(quizId);
       if (!quiz) return ack(cb, { ok: false, error: 'Quiz not found' });
-      hostGame()?.detachHost(socket); // one game per socket
+      // Gone while we were reading the quiz: nobody would ever host this game.
+      if (!socket.connected) return;
+      // One game per socket. Nobody will miss an earlier one that is still empty.
+      const old = hostGame();
+      old?.detachHost(socket);
+      if (old?.state === 'lobby' && !old.players.size) old.end();
       const g = games.create(quiz);
       g.attachHost(socket, tab);
       ack(cb, { ok: true, pin: g.pin, hostToken: g.hostToken, state: g.hostState() });
@@ -155,6 +160,8 @@ io.on('connection', (socket) => {
     if (!g || g.hostToken !== hostToken) return ack(cb, { ok: false, error: 'Game not found' });
     // Another tab is hosting this game right now: let the host choose first.
     if (!takeOver && g.hostedElsewhere(tab)) return ack(cb, { ok: false, busy: true });
+    const old = hostGame();
+    if (old !== g) old?.detachHost(socket);
     g.attachHost(socket, tab);
     ack(cb, { ok: true, pin: g.pin, state: g.hostState() });
     g.replayForHost();
@@ -199,7 +206,11 @@ io.on('connection', (socket) => {
   on('player:join', ({ pin, name, playerId }, cb) => {
     const g = games.get(pin);
     if (!g) return ack(cb, { ok: false, error: 'No game with that PIN.' });
-    ack(cb, g.join(socket, { name: typeof name === 'string' ? name : '', playerId }));
+    const old = socket.data.player;
+    const res = g.join(socket, { name: typeof name === 'string' ? name : '', playerId });
+    // One seat per socket: joining another game gives up the first.
+    if (res.ok && old && old.pin !== g.pin) games.get(old.pin)?.leave(socket, old);
+    ack(cb, res);
   });
 
   // Lets a phone check that its connection still works.
