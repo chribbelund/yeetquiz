@@ -106,4 +106,4 @@ For write & vote questions in a quiz, the answer with the most votes scores 1000
 - `lib/store.js`: one JSON file per quiz in `DATA_DIR/quizzes`
 - `public/`: plain HTML, CSS and JS with no build step (`index`, `edit`, `host`, `play`)
 
-Live games are kept in memory, so restarting the container ends any game in progress. Quizzes are not affected. If the host's browser disconnects, the game waits 15 minutes for the host to come back (just reload the host tab).
+Live games are kept in memory, so restarting the container ends any game in progress. Quizzes are not affected. If the host's browser disconnects, the game waits 15 minutes for the host to come back and players see a notice that the host is away. To come back, reload the host tab, or if it was closed, press Host on the same quiz or "Return to game" on the front page in the same browser.

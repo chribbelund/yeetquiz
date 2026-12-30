@@ -28,6 +28,8 @@
       </form>
     </section>
 
+    <div id="running"></div>
+
     <div class="section-head">
       <h2>Quizzes</h2>
       <span class="spacer"></span>
@@ -91,6 +93,7 @@
   </div>
 
   <script src="/js/common.js?v=3"></script>
+  <script src="/js/host-games.js"></script>
   <script>
   'use strict';
   let quizzes = [];
@@ -194,7 +197,25 @@
     modal.classList.remove('hidden');
   });
 
+  // Games started from this browser that are still going.
+  async function showRunning() {
+    const cards = await Promise.all(hostGames.all().map(async ({ pin }) => {
+      const res = await fetch(`/api/games/${pin}`).catch(() => null);
+      if (res && res.status === 404) hostGames.remove(pin);
+      if (!res || !res.ok) return '';
+      const g = await res.json();
+      return g.state === 'podium' ? '' : `
+        <div class="card row" style="margin-bottom:14px">
+          <div style="flex:1;min-width:200px"><b>Your game is still running</b><br>${esc(g.title)} · PIN ${esc(g.pin)}</div>
+          <a class="btn btn-primary" href="/host?pin=${esc(g.pin)}">Return to game</a>
+        </div>`;
+    }));
+    $('#running').innerHTML = cards.join('');
+  }
+
   load();
+  // pageshow also fires when the back button restores this page
+  window.addEventListener('pageshow', showRunning);
   </script>
 </body>
 </html>

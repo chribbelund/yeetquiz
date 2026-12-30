@@ -16,6 +16,7 @@
       <span id="qCounter"></span>
       <span class="score-chip hidden" id="meScore">0</span>
     </div>
+    <div id="hostAway" class="hidden" role="status" style="position:sticky;top:0;z-index:20;background:#f5b301;color:var(--ink);padding:10px 16px;font-weight:800;text-align:center">The host is away. Stay here, the game continues when they are back.</div>
     <div class="player-main" id="view"></div>
   </div>
 
@@ -87,6 +88,7 @@
     $('#meScore').textContent = Number(score || 0).toLocaleString();
     $('#meScore').classList.remove('hidden');
   }
+  function setHostAway(away) { $('#hostAway').classList.toggle('hidden', !away); }
   function buzz(ms) { try { navigator.vibrate?.(ms); } catch (_) { /* ignore */ } }
   function ordinal(n) {
     const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
@@ -96,6 +98,7 @@
   // ---------- join flow ----------
 
   function showPinForm(err) {
+    setHostAway(false);
     $('#qCounter').textContent = '';
     center(`
       <h1 class="big-title">Join a game</h1>
@@ -193,6 +196,7 @@
     localStorage.setItem(KEY, JSON.stringify(me));
     seated = true;
     quietFail = false;
+    setHostAway(res.state.hostAway);
     if (dropped) toast("You're back in!");
     dropped = false;
     if (pending && stillOpen(pending, res.state)) return deliver();
@@ -501,17 +505,21 @@
   socket.on('game:result', showResult);
   socket.on('game:standing', showStanding);
   socket.on('game:podium', showPodium);
+  socket.on('host:status', (d) => setHostAway(d.away));
   socket.on('game:ended', () => {
+    setHostAway(false);
     localStorage.removeItem(KEY);
     if (!finished) center('<h1 class="big-title">The host ended the game</h1><a class="btn btn-primary" href="/play">Join another game</a>');
     me = null;
   });
   socket.on('player:kicked', () => {
+    setHostAway(false);
     localStorage.removeItem(KEY);
     me = null;
     center('<h1 class="big-title">You were removed from the game</h1><a class="btn btn-primary" href="/play">Join again</a>');
   });
   socket.on('player:replaced', () => {
+    setHostAway(false);
     me = null;
     socket.disconnect();
     center('<h1 class="big-title">You joined from another tab</h1><p class="muted">Close this one.</p>');
