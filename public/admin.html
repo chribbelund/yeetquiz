@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1035">
+  <title>Admin · YeetQuiz</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <link rel="stylesheet" href="/css/style.css?v=4">
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="/"><span class="mark">⚡</span><span>YeetQuiz</span></a>
+    <span class="spacer"></span>
+    <nav id="nav"></nav>
+  </header>
+
+  <main class="container hidden" id="main">
+    <h1 class="big-title" style="margin-bottom:18px">Admin</h1>
+    <div class="stats" id="stats"></div>
+
+    <div class="card" style="margin-bottom:18px">
+      <h2>Site</h2>
+      <label class="check-row" style="margin:0 0 14px"><input type="checkbox" id="registration">Let new people create accounts</label>
+      <p class="hint" id="setup"></p>
+      <div class="row"><a class="btn btn-primary" href="/edit?site=1">＋ New site-wide game</a><a class="btn" href="/">Manage site-wide games</a></div>
+    </div>
+
+    <div class="card" style="margin-bottom:18px">
+      <h2>Quiz store</h2>
+      <p class="hint">Reported quizzes come first. Taking a quiz out of the store also stops its owner from publishing it again.</p>
+      <div id="store"></div>
+    </div>
+
+    <div class="card">
+      <h2>Users</h2>
+      <input id="userSearch" type="search" maxlength="100" placeholder="Search by name or email…" aria-label="Search users">
+      <div id="users"></div>
+      <button class="hidden" id="moreUsers">Show more</button>
+    </div>
+  </main>
+
+  <div class="modal-bg hidden" id="passwordModal">
+    <div class="card modal" style="max-width:480px" role="dialog" aria-modal="true" aria-labelledby="pwTitle">
+      <h2 id="pwTitle"></h2>
+      <p>Pass this on and ask them to change it on their account page. It is shown only once.</p>
+      <input id="newPassword" readonly aria-label="New password">
+      <div class="row" style="margin-top:14px"><span class="spacer"></span><button class="btn-primary" id="pwClose">Done</button></div>
+    </div>
+  </div>
+
+  <script src="/js/common.js?v=3"></script>
+  <script src="/js/account.js?v=4"></script>
+  <script>
+  'use strict';
+  const date = (s) => new Date(s).toLocaleDateString();
+  let users = [];
+  let store = [];
+  let page = 1;
+  let latest = 0;
+
+  async function loadOverview() {
+    const o = await api('/api/admin/overview');
+    $('#stats').innerHTML = [[o.users, 'users'], [o.quizzes, 'quizzes'], [o.published, 'in the store'], [o.reports, 'open reports']]
+      .map(([n, label]) => `<div><b>${n.toLocaleString()}</b>${label}</div>`).join('');
+    $('#registration').checked = o.registration;
+    const notes = [];
+    if (!o.publicUrl) notes.push('PUBLIC_URL is not set. Set it to this site’s https address to make sign-in cookies https-only.');
+    if (!o.email) notes.push('Email is off, so addresses are not confirmed and people can’t reset their own password. Give them a new one below, or add the SMTP settings.');
+    $('#setup').textContent = notes.join(' ') || 'Email is on: new accounts confirm their address, and people can reset their own password.';
+  }
+
+  async function loadStore() {
+    store = await api('/api/admin/store');
+    $('#store').innerHTML = store.map((q) => `
+      <div class="list-item" data-id="${esc(q.id)}">
+        <div class="main"><b>${esc(q.title)}</b>
+          <small>${esc(q.author || '')} · ${plural(q.questionCount, 'question')} · ${plural(q.votes, 'upvote')} · ${q.copies} copied · ${q.plays} played${q.blocked ? ' · <span class="bad">Taken out by an admin</span>' : ''}</small>
+          ${q.reports.map((r) => `<div class="report"><b>${esc(r.by)}</b>: ${esc(r.reason)}</div>`).join('')}
+        </div>
+        <button class="btn-sm" data-act="view">View questions</button>
+        ${q.reports.length ? '<button class="btn-sm" data-act="dismiss">Dismiss reports</button>' : ''}
+        ${q.blocked ? '<button class="btn-sm" data-act="unblock">Allow again</button>' : '<button class="btn-sm" data-act="site">Make site-wide</button><button class="btn-sm" data-act="block">Take out</button>'}
+        <button class="btn-sm btn-danger" data-act="delete">Delete</button>
+        <div class="report hidden" style="flex-basis:100%;background:#f4f1fb" data-questions></div>
+      </div>`).join('') || '<p class="hint">Nothing has been published yet.</p>';
+  }
+
+  async function loadUsers(more = false) {
+    const run = ++latest;
+    const wanted = more ? page + 1 : 1;
+    const res = await api(`/api/admin/users?page=${wanted}&q=${encodeURIComponent($('#userSearch').value)}`);
+    if (run !== latest) return;
+    page = wanted;
+    users = more ? [...users, ...res.users] : res.users;
+    $('#moreUsers').classList.toggle('hidden', !res.more);
+    $('#users').innerHTML = users.map((u) => `
+      <div class="list-item" data-id="${esc(u.id)}">
+        <div class="main"><b>${esc(u.name)}</b> ${u.admin ? '<span class="badge">Admin</span>' : ''} ${u.banned ? '<span class="badge bad">Banned</span>' : ''}
+          <small>${esc(u.email)}${u.verified ? '' : ' (not confirmed)'} · joined ${date(u.createdAt)} · ${u.quizzes === 1 ? '1 quiz' : `${u.quizzes} quizzes`}, ${u.published} in the store</small></div>
+        ${u.you ? '<span class="hint" style="margin:0">This is you</span>' : `
+        <button class="btn-sm" data-act="${u.admin ? 'demote' : 'promote'}">${u.admin ? 'Remove admin' : 'Make admin'}</button>
+        <button class="btn-sm" data-act="password">New password</button>
+        <button class="btn-sm" data-act="${u.banned ? 'unban' : 'ban'}">${u.banned ? 'Unban' : 'Ban'}</button>
+        <button class="btn-sm btn-danger" data-act="delete">Delete</button>`}
+      </div>`).join('') || '<p class="hint" style="margin-top:14px">Nobody matches that.</p>';
+  }
+
+  // Each action: [question to confirm or null, method, path]
+  const STORE_ACTIONS = {
+    dismiss: (q) => [null, 'DELETE', `/api/admin/quizzes/${q.id}/reports`],
+    block: (q) => [`Take “${q.title}” out of the store?`, 'PUT', `/api/admin/quizzes/${q.id}/block`],
+    unblock: (q) => [null, 'DELETE', `/api/admin/quizzes/${q.id}/block`],
+    site: (q) => [q.mine ? `Move “${q.title}” to the front page for everyone? It leaves your own quizzes and the store, and loses its upvotes.` : `Put a copy of “${q.title}” on the front page for everyone?`, 'PUT', `/api/admin/quizzes/${q.id}/site`],
+    delete: (q) => [`Delete “${q.title}” for good, also for its owner?`, 'DELETE', `/api/quizzes/${q.id}`],
+  };
+  const USER_ACTIONS = {
+    promote: (u) => [`Make ${u.name} an admin? They can then do everything you can.`, 'PUT', `/api/admin/users/${u.id}/admin`],
+    demote: (u) => [`Stop ${u.name} from being an admin?`, 'DELETE', `/api/admin/users/${u.id}/admin`],
+    password: (u) => [`Give ${u.name} a new password? The old one stops working and they are signed out.`, 'POST', `/api/admin/users/${u.id}/password`],
+    ban: (u) => [`Ban ${u.name}? They are signed out and their quizzes leave the store.`, 'PUT', `/api/admin/users/${u.id}/ban`],
+    unban: (u) => [null, 'DELETE', `/api/admin/users/${u.id}/ban`],
+    delete: (u) => [`Delete ${u.name} and all their quizzes for good?`, 'DELETE', `/api/admin/users/${u.id}`],
+  };
+
+  async function viewQuestions(q, item) {
+    const box = $('[data-questions]', item);
+    if (!box.classList.toggle('hidden')) {
+      const full = await api(`/api/quizzes/${q.id}`);
+      box.innerHTML = `${esc(full.description)}<ol>${full.questions.map((x) => `<li>${esc(x.question)}${x.answers ? ` <small>${x.answers.map((a, i) => (x.correct.includes(i) ? `✔ ${esc(a)}` : esc(a))).join(' · ')}</small>` : x.answer ? ` <small>✔ ${esc([x.answer, ...(x.decoys || [])].join(' · '))}</small>` : ''}${x.image ? ` <small><a href="${esc(x.image)}" target="_blank" rel="noopener noreferrer">Picture</a></small>` : ''}</li>`).join('')}</ol>`;
+    }
+  }
+
+  function listen(list, items, actions, reload) {
+    list.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      const item = b.closest('[data-id]');
+      const target = items().find((x) => x.id === item.dataset.id);
+      try {
+        if (b.dataset.act === 'view') return await viewQuestions(target, item);
+        const [question, method, path] = actions[b.dataset.act](target);
+        if (question && !confirm(question)) return;
+        b.disabled = true;
+        const res = await api(path, { method });
+        if (res?.password) {
+          $('#pwTitle').textContent = `New password for ${target.name}`;
+          $('#newPassword').value = res.password;
+          $('#passwordModal').classList.remove('hidden');
+          $('#newPassword').select();
+        } else toast('Done ✓');
+        await Promise.all([reload(), loadOverview()]);
+      } catch (err) { toast(err.message, true); }
+      b.disabled = false;
+    });
+  }
+  listen($('#store'), () => store, STORE_ACTIONS, loadStore);
+  listen($('#users'), () => users, USER_ACTIONS, () => Promise.all([loadUsers(), loadStore()]));
+  $('#pwClose').addEventListener('click', () => { $('#passwordModal').classList.add('hidden'); $('#newPassword').value = ''; });
+
+  const failed = (e) => toast(e.message, true);
+  let typing;
+  $('#userSearch').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => loadUsers().catch(failed), 250); });
+  $('#moreUsers').addEventListener('click', () => loadUsers(true).catch(failed));
+  $('#registration').addEventListener('change', async (e) => {
+    try {
+      await api('/api/admin/registration', { method: 'PUT', body: { open: e.target.checked } });
+      toast(e.target.checked ? 'New accounts are open ✓' : 'New accounts are closed ✓');
+    } catch (err) { e.target.checked = !e.target.checked; failed(err); }
+  });
+
+  me.then(({ user }) => {
+    if (!user) return location.replace(loginUrl());
+    if (!user.admin) return location.replace('/');
+    $('#main').classList.remove('hidden');
+    return Promise.all([loadOverview(), loadStore(), loadUsers()]).catch(failed);
+  });
+  </script>
+</body>
+</html>

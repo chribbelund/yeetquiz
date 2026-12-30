@@ -4,29 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1b1035">
-  <meta name="description" content="Host live quizzes on a big screen. Players join on their phones with a QR code or PIN.">
+  <meta name="description" content="Host live quizzes and party games on a big screen. Players join on their phones with a QR code or PIN.">
   <title>YeetQuiz</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
-  <link rel="stylesheet" href="/css/style.css?v=2">
+  <link rel="stylesheet" href="/css/style.css?v=4">
 </head>
 <body class="home">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <defs>
-      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
-      <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h3.5c5 0 5.500 10 10.500 10H21M3 17h3.500c1.700 0 2.900-1.200 3.800-2.700M13.200 9.700C14.100 8.200 15.300 7 17 7h4M18 4l3 3-3 3M18 14l3 3-3 3"/></symbol>
-      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
-      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></symbol>
-      <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4.500L16.500 4 20 7.500 8.500 19 4 20z"/></symbol>
-      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13"/></symbol>
-      <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.500"/></symbol>
-      <symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
-      <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
-    </defs>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h3.500c5 0 5.500 10 10.500 10H21M3 17h3.500c1.700 0 2.900-1.200 3.800-2.700M13.200 9.700C14.100 8.200 15.300 7 17 7h4M18 4l3 3-3 3M18 14l3 3-3 3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
   </svg>
 
   <header class="topbar">
     <a class="logo" href="/"><span class="mark">⚡</span><span>YeetQuiz</span></a>
+    <span class="spacer"></span>
+    <nav id="nav"></nav>
   </header>
 
   <section class="hero container">
@@ -47,56 +43,62 @@
 
   <main class="library">
     <div class="container">
-      <div class="section-head">
-        <h2 id="libraryTitle" tabindex="-1">Quizzes</h2>
-        <div class="head-actions">
-          <button class="btn-quiet" id="importBtn"><svg class="icon"><use href="#i-upload"/></svg>Import</button>
-          <a class="btn btn-quiet" href="/edit"><svg class="icon"><use href="#i-plus"/></svg>New quiz</a>
-          <button class="btn-primary" id="randomBtn" disabled><svg class="icon"><use href="#i-shuffle"/></svg>Play random</button>
-        </div>
-      </div>
+      <div id="running"></div>
 
-      <div id="controls" class="hidden">
-        <div class="toolbar">
-          <div class="search">
-            <svg class="icon"><use href="#i-search"/></svg>
-            <input id="search" type="search" placeholder="Search quizzes" aria-label="Search quizzes">
+      <section>
+        <div class="section-head">
+          <h2 id="siteTitle">Ready to play</h2>
+          <div class="head-actions"><button class="btn-primary" id="siteRandom" disabled><svg class="icon" aria-hidden="true"><use href="#i-shuffle"/></svg>Play random</button></div>
+        </div>
+        <div id="siteList"></div>
+      </section>
+
+      <section id="storeTeaser" class="hidden">
+        <div class="section-head">
+          <h2>Popular in the quiz store</h2>
+          <div class="head-actions"><a class="btn" href="/store">See all</a></div>
+        </div>
+        <div class="quiz-grid" id="storeGrid"></div>
+      </section>
+
+      <section id="mineSection">
+        <div class="section-head">
+          <h2 id="mineTitle">Make your own</h2>
+          <div class="head-actions">
+            <button id="importBtn"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Import</button>
+            <button id="partyBtn"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>New party game</button>
+            <a class="btn btn-dark" href="/edit"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>New quiz</a>
+            <button class="hidden" id="mineRandom" disabled><svg class="icon" aria-hidden="true"><use href="#i-shuffle"/></svg>Play random</button>
           </div>
-          <label class="sort"><span>Sort by</span>
-            <select id="sort">
-              <option value="recent">Recently updated</option>
-              <option value="type">Quiz type</option>
-              <option value="title">Title (A–Z)</option>
-              <option value="longest">Most questions</option>
-              <option value="shortest">Fewest questions</option>
-            </select>
-          </label>
         </div>
-        <div class="type-filter" id="typeFilter" role="group" aria-label="Filter by quiz type"></div>
-      </div>
-
-      <div class="quiz-grid" id="quizGrid" aria-busy="true"></div>
-      <div class="empty hidden" id="empty"></div>
-
-      <div class="list-foot">
-        <p id="resultCount" role="status"></p>
-        <nav class="pager hidden" id="pager" aria-label="Quiz list pages"></nav>
-      </div>
+        <p class="mine-note" id="mineNote">Hosting and playing need no account. <a href="/login">Sign in or create one</a> to make your own quizzes and share them.</p>
+        <div id="mineList" class="hidden"></div>
+      </section>
     </div>
   </main>
 
-  <dialog class="card modal" id="importModal" aria-labelledby="importTitle">
-    <h2 id="importTitle">Import quizzes</h2>
-    <p class="modal-lead">Choose a <code>.json</code> file or paste JSON below. It can hold one quiz or an array of quizzes.</p>
-    <input type="file" id="importFile" accept="application/json,.json" aria-label="JSON file">
-    <textarea id="importText" rows="10" aria-label="Quiz JSON" placeholder='{ "title": "My quiz", "questions": [ ... ] }'></textarea>
-    <p class="form-error hidden" id="importError" role="alert"></p>
-    <details class="format">
-      <summary>JSON format</summary>
+  <div class="modal-bg hidden" id="partyModal">
+    <div class="card modal">
+      <h2>Choose a party game</h2>
+      <div class="game-list" id="gameList"></div>
+      <div class="row"><span class="spacer"></span><button class="btn-ghost" id="partyCancel">Cancel</button></div>
+    </div>
+  </div>
+
+  <div class="modal-bg hidden" id="importModal">
+    <div class="card modal">
+      <h2>Import quiz JSON</h2>
+      <p style="color:var(--muted);margin-top:-6px">Upload a <code>.json</code> file or paste JSON below. One quiz object, or an array of quizzes.</p>
+      <div class="row" style="margin-bottom:10px">
+        <input type="file" id="importFile" accept="application/json,.json" style="flex:1;min-width:200px">
+      </div>
+      <textarea id="importText" rows="10" placeholder='{ "title": "My quiz", "questions": [ ... ] }'></textarea>
+      <p class="bad hidden" id="importError" role="alert" style="font-weight:700;margin:8px 0 0"></p>
+      <details style="margin:10px 0">
+        <summary style="cursor:pointer;font-weight:800">JSON format</summary>
 <pre>{
   "title": "My quiz",                 // required
   "description": "Optional text",
-  "type": "Geography",                // optional, used to sort and filter
   "coverImage": "https://…/cover.jpg", // optional image link
   "questions": [
     {
@@ -107,308 +109,117 @@
       "answers": ["Rome", "Paris", "Oslo", "Bern"], // 2-6 answers
       "correct": 1                       // index from 0, or [0, 2] for several
     },
-    { "question": "The sky is blue.", "type": "truefalse", "correct": true }
+    { "question": "The sky is blue.", "type": "truefalse", "correct": true },
+
+    // no right answer: players write or draw, then vote for a favourite
+    { "question": "The worst thing to say at a wedding", "type": "freetext" },
+    { "question": "Draw a cat with a secret", "type": "drawing" }
+    // also: "fillblank" (with ___ in the text), "acronym", "triple", "emoji"
   ]
 }</pre>
-      <p>Answers can also be objects: <code>{"text": "Paris", "correct": true}</code>. <a href="/example-quiz.json" download>Download an example</a>.</p>
-    </details>
-    <div class="modal-actions">
-      <button class="btn-quiet" id="importCancel">Cancel</button>
-      <button class="btn-primary" id="importGo">Import</button>
+        <p style="color:var(--muted);font-size:14px">Answers can also be objects: <code>{"text": "Paris", "correct": true}</code>. <a href="/example-quiz.json" download>Download an example</a>.</p>
+        <p style="color:var(--muted);font-size:14px">For a party game, add <code>"mode": "party"</code> and <code>"game"</code> next to the title. Examples to download: <a href="/party-game.json" download>duel</a>, <a href="/party-bluff.json" download>bluff</a>, <a href="/party-sketchy.json" download>sketch</a>, <a href="/party-likely.json" download>likely</a>.</p>
+      </details>
+      <div class="row">
+        <label class="check-row hidden" id="importSiteRow" style="margin:0"><input type="checkbox" id="importSite">Site-wide, for everyone</label>
+        <span class="spacer"></span>
+        <button class="btn-ghost" id="importCancel" style="color:var(--ink)">Cancel</button>
+        <button class="btn-primary" id="importGo">Import</button>
+      </div>
     </div>
-  </dialog>
+  </div>
 
-  <script src="/js/common.js?v=2"></script>
+  <script src="/js/common.js?v=3"></script>
+  <script src="/js/account.js?v=4"></script>
+  <script src="/js/quiz-list.js"></script>
+  <script src="/js/host-games.js"></script>
   <script>
   'use strict';
-  const PAGE_SIZE = 12;
-  const LAST_RANDOM_KEY = 'yeetquiz:lastRandom';
-  const SORTS = [...$('#sort').options].map((o) => o.value);
-  const NO_TYPE = 'none'; // filter value for quizzes without a type
-  const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  const byText = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true }).compare;
-
-  let quizzes = [];
-  let loaded = false;
-
-  // The view lives in the URL, so reload and the back button keep your place.
-  const url = new URLSearchParams(location.search);
-  const view = {
-    q: url.get('q') || '',
-    type: url.get('type') || '', // '' = all, otherwise a typeKey()
-    sort: SORTS.includes(url.get('sort')) ? url.get('sort') : 'recent',
-    page: Math.max(1, parseInt(url.get('page'), 10) || 1),
-  };
-  $('#search').value = view.q;
-  $('#sort').value = view.sort;
-
-  function saveView() {
-    const p = new URLSearchParams();
-    if (view.q.trim()) p.set('q', view.q.trim());
-    if (view.type) p.set('type', view.type);
-    if (view.sort !== 'recent') p.set('sort', view.sort);
-    if (view.page > 1) p.set('page', view.page);
-    history.replaceState(null, '', p.size ? `/?${p}` : '/');
-  }
-
-  // ----- list -----
-  const typeKey = (q) => (q.type ? `t-${q.type.toLowerCase()}` : NO_TYPE);
-
-  function typeColor(q) {
-    if (!q.type) return 'var(--untyped)';
-    const known = QUIZ_TYPES.findIndex((t) => t.toLowerCase() === q.type.toLowerCase());
-    const n = known >= 0 ? known : [...q.type.toLowerCase()].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7);
-    // Six answer colours, then a darker shade of each: one per suggested type.
-    return n % 12 < 6 ? `var(--a${n % 6})` : `color-mix(in srgb, var(--a${n % 6}) 58%, var(--ink))`;
-  }
-
-  const byTitle = (a, b) => byText(a.title, b.title);
-  const comparers = {
-    recent: (a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''),
-    // Quizzes without a type go last.
-    type: (a, b) => (!a.type - !b.type) || byText(a.type, b.type) || byTitle(a, b),
-    title: byTitle,
-    longest: (a, b) => b.questionCount - a.questionCount || byTitle(a, b),
-    shortest: (a, b) => a.questionCount - b.questionCount || byTitle(a, b),
-  };
-
-  function matches() {
-    const term = view.q.trim().toLowerCase();
-    return quizzes
-      .filter((q) => !view.type || typeKey(q) === view.type)
-      .filter((q) => !term || [q.title, q.description, q.type].some((s) => (s || '').toLowerCase().includes(term)))
-      .sort(comparers[view.sort]);
-  }
-
-  // Answer time plus roughly 12 seconds per question for the intro, results and leaderboard.
-  function minutes(q) {
-    return Math.max(1, Math.round((q.answerSeconds + q.questionCount * 12) / 60));
-  }
-
-  function card(q) {
-    const id = encodeURIComponent(q.id);
-    return `
-      <article class="quiz-card" style="--type:${typeColor(q)}">
-        <div class="cover">
-          <span class="initial" aria-hidden="true">${esc([...q.title][0].toUpperCase())}</span>
-          ${q.coverImage ? `<img src="${esc(q.coverImage)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
-        </div>
-        <div class="body">
-          ${q.type ? `<div class="type">${esc(q.type)}</div>` : ''}
-          <h3>${esc(q.title)}</h3>
-          ${q.description ? `<p class="desc">${esc(q.description)}</p>` : ''}
-          <div class="meta">${plural(q.questionCount, 'question', 'questions')}, about ${minutes(q)} min</div>
-        </div>
-        <div class="actions">
-          <a class="btn btn-dark" href="/host?quiz=${id}" aria-label="Host ${esc(q.title)}">Host</a>
-          <details class="menu">
-            <summary aria-label="More actions for ${esc(q.title)}">${icon('more')}</summary>
-            <div class="menu-list">
-              <a href="/edit?id=${id}">${icon('edit')}Edit</a>
-              <button data-export="${esc(q.id)}">${icon('download')}Export JSON</button>
-              <button class="danger" data-delete="${esc(q.id)}">${icon('trash')}Delete</button>
-            </div>
-          </details>
-        </div>
-      </article>`;
-  }
-
-  function renderTypes() {
-    const groups = new Map();
-    quizzes.forEach((q) => {
-      const g = groups.get(typeKey(q)) || { type: q.type, color: typeColor(q), count: 0 };
-      g.count += 1;
-      groups.set(typeKey(q), g);
-    });
-    if (view.type && !groups.has(view.type)) view.type = '';
-    const sorted = [...groups].sort(([, a], [, b]) => comparers.type({ ...a, title: '' }, { ...b, title: '' }));
-    const chip = (key, label, count, color) => `<button aria-pressed="${view.type === key}" data-type="${esc(key)}">${color ? `<i style="background:${color}"></i>` : ''}${esc(label)} <span>${count}</span></button>`;
-    $('#typeFilter').innerHTML = chip('', 'All', quizzes.length) + sorted.map(([key, g]) => chip(key, g.type || 'No type', g.count, g.color)).join('');
-    $('#typeFilter').classList.toggle('hidden', groups.size < 2);
-  }
-
-  // First, last, current and its neighbours; null marks a gap.
-  function pageList(current, total) {
-    const keep = [...new Set([1, current - 1, current, current + 1, total])].filter((n) => n >= 1 && n <= total);
-    return keep.flatMap((n, i) => {
-      const gap = i ? n - keep[i - 1] : 1;
-      return gap === 1 ? [n] : gap === 2 ? [n - 1, n] : [null, n];
-    });
-  }
-
-  function renderPager(pages) {
-    $('#pager').classList.toggle('hidden', pages < 2);
-    $('#pager').innerHTML = `
-      <button data-page="${view.page - 1}" aria-label="Previous page" ${view.page === 1 ? 'disabled' : ''}>${icon('prev')}</button>
-      ${pageList(view.page, pages).map((n) => (n
-        ? `<button data-page="${n}" aria-label="Page ${n}" ${n === view.page ? 'aria-current="page"' : ''}>${n}</button>`
-        : '<span aria-hidden="true">…</span>')).join('')}
-      <button data-page="${view.page + 1}" aria-label="Next page" ${view.page === pages ? 'disabled' : ''}>${icon('next')}</button>`;
-  }
-
-  function showEmpty(title, text, buttons) {
-    $('#empty').innerHTML = `<h3>${title}</h3><p>${text}</p><div class="row">${buttons}</div>`;
-    $('#empty').classList.remove('hidden');
-  }
-
-  function render() {
-    renderTypes();
-    const list = matches();
-    const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
-    view.page = Math.min(view.page, pages);
-    const start = (view.page - 1) * PAGE_SIZE;
-    const shown = list.slice(start, start + PAGE_SIZE);
-
-    $('#controls').classList.toggle('hidden', !quizzes.length);
-    $('#quizGrid').innerHTML = shown.map(card).join('');
-    $('#quizGrid').setAttribute('aria-busy', 'false');
-    $('#empty').classList.add('hidden');
-    if (!quizzes.length) {
-      showEmpty('No quizzes yet', 'Create your first quiz, or import one from a JSON file.', '<a class="btn btn-dark" href="/edit">New quiz</a><button class="btn-quiet" data-do="import">Import</button>');
-    } else if (!list.length) {
-      showEmpty('No quizzes match', 'Try another search or quiz type.', '<button class="btn-dark" data-do="clear">Clear filters</button>');
-    }
-
-    $('#resultCount').textContent = !list.length ? ''
-      : pages > 1 ? `Showing ${start + 1}–${start + shown.length} of ${list.length} quizzes`
-        : plural(list.length, 'quiz', 'quizzes');
-    renderPager(pages);
-
-    $('#randomBtn').disabled = !list.length;
-    $('#randomBtn').title = list.length === quizzes.length ? 'Host a random quiz' : `Host a random quiz from the ${list.length} matching your filters`;
-    saveView();
-  }
-
-  async function load() {
-    if (!loaded) $('#quizGrid').innerHTML = '<div class="quiz-card skeleton" aria-hidden="true"></div>'.repeat(4);
-    try {
-      quizzes = await api('/api/quizzes');
-      loaded = true;
-      render();
-    } catch (e) {
-      if (loaded) return toast(e.message, true);
-      $('#quizGrid').innerHTML = '';
-      $('#quizGrid').setAttribute('aria-busy', 'false');
-      showEmpty('Could not load the quizzes', 'Check your connection to the server, then try again.', '<button class="btn-dark" data-do="retry">Try again</button>');
-    }
-  }
-
-  // ----- controls -----
-  $('#search').addEventListener('input', (e) => { view.q = e.target.value; view.page = 1; render(); });
-  $('#sort').addEventListener('change', (e) => { view.sort = e.target.value; view.page = 1; render(); });
-
-  $('#typeFilter').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-type]');
-    if (!b) return;
-    view.type = b.dataset.type;
-    view.page = 1;
-    render();
-    $('#typeFilter [aria-pressed="true"]').focus(); // the clicked chip was re-rendered
-  });
-
-  $('#pager').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-page]');
-    if (!b) return;
-    view.page = Number(b.dataset.page);
-    render();
-    $('#libraryTitle').focus({ preventScroll: true });
-    $('#libraryTitle').scrollIntoView({ block: 'start' });
-  });
-
-  $('#empty').addEventListener('click', (e) => {
-    const action = e.target.closest('[data-do]')?.dataset.do;
-    if (action === 'import') openImport();
-    if (action === 'retry') { $('#empty').classList.add('hidden'); load(); }
-    if (action === 'clear') {
-      view.q = $('#search').value = '';
-      view.type = '';
-      view.page = 1;
-      render();
-      $('#search').focus();
-    }
-  });
-
-  // Picks from the filtered list (all pages) and avoids the same quiz twice in a row.
-  $('#randomBtn').addEventListener('click', () => {
-    let pool = matches();
-    if (pool.length > 1) pool = pool.filter((q) => q.id !== sessionStorage.getItem(LAST_RANDOM_KEY));
-    const pick = pool[Math.floor(Math.random() * pool.length)];
-    if (!pick) return;
-    sessionStorage.setItem(LAST_RANDOM_KEY, pick.id);
-    location.href = `/host?quiz=${encodeURIComponent(pick.id)}`;
-  });
-
   $('#joinForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const pin = $('#pinInput').value.replace(/\D/g, '');
     location.href = pin ? `/play?pin=${pin}` : '/play';
   });
 
-  // ----- cards -----
-  // Broken covers fall back to the initial; tiny ones are shown at their own size, not blown up.
-  $('#quizGrid').addEventListener('error', (e) => { if (e.target.matches('.cover img')) e.target.remove(); }, true);
-  $('#quizGrid').addEventListener('load', (e) => {
-    if (e.target.matches('.cover img') && e.target.naturalWidth && e.target.naturalWidth < 200) e.target.closest('.cover').classList.add('small');
-  }, true);
+  const siteList = quizList($('#siteList'), {
+    title: $('#siteTitle'), randomBtn: $('#siteRandom'), emptyHtml: '<p>No site-wide quizzes yet.</p>', changed: load,
+  });
+  const storeGrid = quizGrid($('#storeGrid'), load);
+  let mineList = null; // made once we know that someone is signed in
 
-  function closeMenus(except) { $$('.menu[open]').forEach((m) => { if (m !== except) m.open = false; }); }
-  document.addEventListener('click', (e) => closeMenus(e.target.closest('.menu')));
-  document.addEventListener('keydown', (e) => {
-    const open = e.key === 'Escape' && $('.menu[open]');
-    if (open) { open.open = false; $('summary', open).focus(); }
+  async function load() {
+    const { user } = await me;
+    try {
+      const [site, store, mine] = await Promise.all([api('/api/quizzes'), api('/api/store'), user ? api('/api/my/quizzes') : []]);
+      siteList.show(site);
+      const others = store.quizzes.filter((q) => !q.mine).slice(0, 4);
+      $('#storeTeaser').classList.toggle('hidden', !others.length);
+      storeGrid.show(others);
+      if (mineList) mineList.show(mine);
+    } catch (e) {
+      toast(e.message, true);
+      siteList.failed(load);
+      mineList?.failed(load);
+    }
+  }
+  me.then(({ user }) => {
+    $('#importSiteRow').classList.toggle('hidden', !user?.admin);
+    if (!user) return;
+    $('#running').after($('#mineSection')); // your own come first
+    $('#mineTitle').textContent = 'My quizzes';
+    $('#mineNote').classList.add('hidden');
+    $('#mineList').classList.remove('hidden');
+    $('#mineRandom').classList.remove('hidden');
+    mineList = quizList($('#mineList'), {
+      prefix: 'my-', title: $('#mineTitle'), randomBtn: $('#mineRandom'), changed: load,
+      emptyHtml: '<p>You have no quizzes yet. Make one, import a JSON file or copy one from below.</p>',
+    });
   });
 
-  $('#quizGrid').addEventListener('click', async (e) => {
-    const ex = e.target.closest('[data-export]');
-    const del = e.target.closest('[data-delete]');
-    if (ex || del) closeMenus();
-    if (ex) {
-      try {
-        const q = await api(`/api/quizzes/${ex.dataset.export}`);
-        downloadJson(`${slug(q.title)}.json`, exportable(q));
-      } catch (err) { toast(err.message, true); }
-    }
-    if (del) {
-      const q = quizzes.find((x) => x.id === del.dataset.delete);
-      if (!q || !confirm(`Delete "${q.title}"? This cannot be undone.`)) return;
-      try {
-        await api(`/api/quizzes/${q.id}`, { method: 'DELETE' });
-        toast('Quiz deleted');
-        load();
-      } catch (err) { toast(err.message, true); }
-    }
-  });
+  // ----- party games -----
+  const partyModal = $('#partyModal');
+  $('#gameList').innerHTML = Object.entries(PARTY_GAMES).map(([id, g]) => `
+    <a href="/edit?mode=party&game=${id}"><span class="ico">${g.icon}</span><span><b>${g.name}</b><small>${g.about} ${g.players}+ players.</small></span></a>`).join('');
+  $('#partyBtn').addEventListener('click', () => { partyModal.classList.remove('hidden'); $('#gameList a').focus(); });
+  $('#partyCancel').addEventListener('click', () => partyModal.classList.add('hidden'));
+  partyModal.addEventListener('click', (e) => { if (e.target === partyModal) partyModal.classList.add('hidden'); });
 
   // ----- import -----
   const modal = $('#importModal');
-  function importError(msg = '') {
-    $('#importError').textContent = msg;
-    $('#importError').classList.toggle('hidden', !msg);
+  function showImportError(message) {
+    $('#importError').textContent = message;
+    $('#importError').classList.toggle('hidden', !message);
   }
-  function openImport() { importError(); if (!modal.open) modal.showModal(); }
+  async function openImport() {
+    if (!(await me).user) location.href = loginUrl();
+    else { showImportError(''); modal.classList.remove('hidden'); $('#importFile').focus(); }
+  }
   $('#importBtn').addEventListener('click', openImport);
-  $('#importCancel').addEventListener('click', () => modal.close());
-  modal.addEventListener('mousedown', (e) => {
-    const r = modal.getBoundingClientRect();
-    if (e.target === modal && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) modal.close();
-  });
+  $('#importCancel').addEventListener('click', () => modal.classList.add('hidden'));
+  modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.add('hidden'); });
   $('#importFile').addEventListener('change', async (e) => {
     const f = e.target.files[0];
-    if (f) { $('#importText').value = await f.text(); importError(); }
+    if (f) $('#importText').value = await f.text();
   });
   $('#importGo').addEventListener('click', async () => {
     let data;
-    try { data = JSON.parse($('#importText').value); } catch (_) { return importError('That is not valid JSON. Check for missing commas or quotes.'); }
+    showImportError('');
+    try { data = JSON.parse($('#importText').value); } catch (_) { showImportError('That is not valid JSON. Check for missing commas or quotes.'); return; }
     $('#importGo').disabled = true;
     try {
-      const res = await api('/api/quizzes', { method: 'POST', body: data });
-      toast(`Imported ${plural(Array.isArray(res) ? res.length : 1, 'quiz', 'quizzes')}`);
-      modal.close();
+      const res = await api(`/api/quizzes${$('#importSite').checked ? '?site=1' : ''}`, { method: 'POST', body: data });
+      const n = Array.isArray(res) ? res.length : 1;
+      toast(`Imported ${n} quiz${n === 1 ? '' : 'zes'}`);
+      modal.classList.add('hidden');
       $('#importText').value = '';
       $('#importFile').value = '';
       load();
-    } catch (err) { importError(err.message); } finally { $('#importGo').disabled = false; }
+    } catch (err) { showImportError(err.message); }
+    $('#importGo').disabled = false;
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') $$('.modal-bg').forEach((m) => m.classList.add('hidden'));
   });
 
   // Drag a .json file anywhere onto the page to import it.
@@ -421,7 +232,25 @@
     openImport();
   });
 
+  // Games started from this browser that are still going.
+  async function showRunning() {
+    const cards = await Promise.all(hostGames.all().map(async ({ pin }) => {
+      const res = await fetch(`/api/games/${pin}`).catch(() => null);
+      if (res && res.status === 404) hostGames.remove(pin);
+      if (!res || !res.ok) return '';
+      const g = await res.json();
+      return g.state === 'podium' ? '' : `
+        <div class="card row running">
+          <div style="flex:1;min-width:200px"><b>Your game is still running</b><br>${esc(g.title)} · PIN ${esc(g.pin)}</div>
+          <a class="btn btn-primary" href="/host?pin=${esc(g.pin)}">Return to game</a>
+        </div>`;
+    }));
+    $('#running').innerHTML = cards.join('');
+  }
+
   load();
+  // pageshow also fires when the back button restores this page
+  window.addEventListener('pageshow', showRunning);
   </script>
 </body>
 </html>

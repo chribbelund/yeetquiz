@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#1b1035">
   <title>Edit quiz · YeetQuiz</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
-  <link rel="stylesheet" href="/css/style.css?v=2">
+  <link rel="stylesheet" href="/css/style.css?v=4">
 </head>
 <body>
   <div class="sticky-bar">
@@ -20,30 +20,57 @@
 
   <main class="container">
     <div class="card" style="margin-bottom:18px">
-      <label class="field"><span>Quiz title</span><input id="title" maxlength="120" placeholder="e.g. Friday Trivia"></label>
+      <div class="mode-note hidden" id="partyNote"></div>
+      <label class="field"><span id="titleLabel">Quiz title</span><input id="title" maxlength="120" placeholder="e.g. Friday Trivia"></label>
       <label class="field"><span>Description (optional)</span><input id="description" maxlength="500"></label>
-      <label class="field"><span>Quiz type (optional)</span><input id="type" maxlength="40" list="typeList" placeholder="e.g. Gaming" autocomplete="off"></label>
-      <datalist id="typeList"></datalist>
       <label class="field" style="margin-bottom:0"><span>Cover image link (optional)</span><input id="coverImage" type="url" placeholder="https://…"></label>
+      <label class="field hidden" id="roundsField" style="margin:12px 0 0"><span>Rounds</span>
+        <select id="rounds"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+      </label>
+      <label class="check-row hidden" id="siteRow"><input type="checkbox" id="site">Site-wide game: show it on the front page for everyone</label>
+      <p class="hint hidden" id="shareNote" style="margin:14px 0 0"></p>
       <img id="coverPreview" class="img-preview hidden" alt="" referrerpolicy="no-referrer">
     </div>
 
     <div id="questions"></div>
 
-    <div class="row" style="justify-content:center;margin-top:10px">
-      <button class="btn-primary btn-lg" id="addQ">＋ Add question</button>
-      <button class="btn-lg" id="addTF">＋ True / False</button>
-    </div>
+    <div class="row" id="addRow" style="justify-content:center;margin-top:10px"></div>
   </main>
 
-  <script src="/js/common.js?v=2"></script>
+  <script src="/js/common.js?v=3"></script>
+  <script src="/js/account.js?v=4"></script>
   <script>
   'use strict';
+  // /edit?mode=party&game=bluff starts a new party game
+  function startMode() {
+    if (params.get('mode') !== 'party') return { mode: 'quiz' };
+    const game = Object.hasOwn(PARTY_GAMES, params.get('game')) ? params.get('game') : 'duel';
+    return { mode: 'party', game, rounds: game === 'duel' ? 2 : 1 };
+  }
   const params = new URLSearchParams(location.search);
   let quizId = params.get('id');
   let dirty = false;
-  let quiz = { title: '', description: '', type: '', coverImage: '', questions: [] };
+  let quiz = { ...startMode(), title: '', description: '', coverImage: '', questions: [] };
   const TIMES = [5, 10, 15, 20, 30, 45, 60, 90, 120, 240];
+
+  function partyGame() { return quiz.mode === 'party' ? PARTY_GAMES[quiz.game] : null; }
+
+  // Questions without fixed answers: creative ones and the party games' own.
+  function newOpen(type) {
+    const q = { type, question: '', image: '', timeLimit: (CREATIVE[type] || PARTY_GAMES[type].question).time, points: 1 };
+    return type === 'bluff' ? { ...q, answer: '', decoys: [] } : q;
+  }
+
+  function openHelp(q) {
+    if (q.type === 'fillblank' && quiz.mode !== 'party') return 'Mark the blank with ___ (three underscores). Players fill it in and vote for their favourite.';
+    if (q.type === 'bluff') return 'Players write lies and then look for the true answer. Finding it gives 1000 points, and each player you fool gives 500.';
+    if (q.type === 'sketch') return 'One player gets this as a secret title to draw. The others only see the drawing.';
+    if (q.type === 'likely') return 'Players choose among each other. Ask something that starts with “Who”.';
+    const blank = q.type === 'fillblank' ? 'Mark the blank with ___ (three underscores). ' : '';
+    return blank + (quiz.mode === 'party'
+      ? 'Two players get this prompt, and the others vote for the best answer.'
+      : 'No right answer: everyone answers on their phone and votes for their favourite. The favourite gets full points, the others in proportion to their votes.');
+  }
 
   function newQuestion(tf = false) {
     return tf
@@ -61,19 +88,25 @@
     const host = $('#questions');
     host.innerHTML = '';
     quiz.questions.forEach((q, qi) => {
+      const creative = CREATIVE[q.type];
+      const own = !creative && PARTY_GAMES[q.type]?.question;
       const el = document.createElement('div');
       el.className = 'card editor-q';
       el.innerHTML = `
         <div class="q-head">
           <span class="q-num">${qi + 1}</span>
+          ${creative ? `<b>${creative.icon} ${creative.label} ${quiz.mode === 'party' ? '' : '&amp; vote'}</b>` : ''}
           <span class="spacer"></span>
           <button class="btn-sm" data-act="up" title="Move up" ${qi === 0 ? 'disabled' : ''}>↑</button>
           <button class="btn-sm" data-act="down" title="Move down" ${qi === quiz.questions.length - 1 ? 'disabled' : ''}>↓</button>
           <button class="btn-sm" data-act="dup" title="Duplicate">⧉</button>
           <button class="btn-sm btn-danger" data-act="del" title="Delete">✕</button>
         </div>
-        <label class="field"><span>Question</span><input data-f="question" maxlength="300" value="${esc(q.question)}" placeholder="Type your question"></label>
-        <label class="field"><span>Image link (optional)</span><input data-f="image" type="url" value="${esc(q.image)}" placeholder="https://…"></label>
+        <label class="field"><span>${own ? own.label : creative ? 'Prompt' : 'Question'}</span><input data-f="question" maxlength="300" value="${esc(q.question)}" placeholder="${esc((own || creative || { hint: 'Type your question' }).hint)}"></label>
+        ${q.type === 'bluff' ? `
+        <label class="field"><span>True answer</span><input data-f="answer" maxlength="120" value="${esc(q.answer)}" placeholder="e.g. The unicorn"></label>
+        <label class="field"><span>Extra lies, separated by commas (optional, used when there are few players)</span><input data-f="decoys" value="${esc((q.decoys || []).join(', '))}" placeholder="e.g. The red deer, The wildcat"></label>` : ''}
+        <label class="field ${q.type === 'sketch' ? 'hidden' : ''}"><span>Image link (optional)</span><input data-f="image" type="url" value="${esc(q.image)}" placeholder="https://…"></label>
         <img class="img-preview hidden" alt="" referrerpolicy="no-referrer">
         <div class="q-settings" style="margin:12px 0">
           <label class="field" style="margin:0"><span>Time limit</span>
@@ -87,6 +120,7 @@
             </select>
           </label>
         </div>
+        ${creative || own ? `<p style="color:var(--muted);font-size:13px;margin:0">${openHelp(q)}</p>` : `
         <div class="ans-grid">
           ${q.answers.map((a, ai) => `
             <div class="ans-edit c${ai}">
@@ -96,7 +130,7 @@
             </div>`).join('')}
         </div>
         ${q.answers.length < 6 ? '<button class="btn-sm" data-act="addans" style="margin-top:10px">＋ Answer</button>' : ''}
-        <p style="color:var(--muted);font-size:13px;margin:8px 0 0">Tap ✓ to mark the correct answer. Mark several if more than one is accepted.</p>`;
+        <p style="color:var(--muted);font-size:13px;margin:8px 0 0">Tap ✓ to mark the correct answer. Mark several if more than one is accepted.</p>`}`;
       const img = el.querySelector('.img-preview');
       img.addEventListener('error', () => img.classList.add('hidden'));
       preview(img, q.image);
@@ -105,6 +139,8 @@
         const t = e.target;
         dirty = true;
         if (t.dataset.f === 'question') q.question = t.value;
+        else if (t.dataset.f === 'answer') q.answer = t.value;
+        else if (t.dataset.f === 'decoys') q.decoys = t.value.split(',').map((x) => x.trim()).filter(Boolean);
         else if (t.dataset.f === 'image') { q.image = t.value.trim(); preview(img, q.image); }
         else if (t.dataset.ai !== undefined && t.type === 'text') q.answers[Number(t.dataset.ai)] = t.value;
       });
@@ -140,13 +176,19 @@
   }
 
   function fillMeta() {
+    const party = partyGame();
+    $('#partyNote').classList.toggle('hidden', !party);
+    if (party) $('#partyNote').innerHTML = `${party.icon} <b>${party.name}</b>: ${party.about}`;
+    $('#titleLabel').textContent = party ? 'Party game title' : 'Quiz title';
+    $('#roundsField').classList.toggle('hidden', !party?.rounds);
+    $('#rounds').value = quiz.rounds || 2;
+    renderAddButtons();
     $('#title').value = quiz.title;
     $('#description').value = quiz.description || '';
-    $('#type').value = quiz.type || '';
     $('#coverImage').value = quiz.coverImage || '';
     preview($('#coverPreview'), quiz.coverImage);
   }
-  ['title', 'description', 'type', 'coverImage'].forEach((f) => $(`#${f}`).addEventListener('input', (e) => {
+  ['title', 'description', 'coverImage'].forEach((f) => $(`#${f}`).addEventListener('input', (e) => {
     quiz[f] = e.target.value;
     dirty = true;
     if (f === 'coverImage') preview($('#coverPreview'), e.target.value.trim());
@@ -156,11 +198,14 @@
   // can be saved as a 2- or 3-answer question.
   function payload() {
     return {
+      mode: quiz.mode,
+      game: quiz.game,
+      rounds: quiz.rounds,
       title: quiz.title.trim(),
       description: (quiz.description || '').trim(),
-      type: (quiz.type || '').trim(),
       coverImage: (quiz.coverImage || '').trim(),
       questions: quiz.questions.map((q, qi) => {
+        if (!q.answers) return { ...q, question: q.question.trim(), image: q.image.trim() };
         const keep = [];
         q.answers.forEach((a, i) => { if (a.trim() || i < 2) keep.push(i); });
         const correct = q.correct.filter((c) => keep.includes(c)).map((c) => keep.indexOf(c));
@@ -170,8 +215,25 @@
     };
   }
 
-  $('#addQ').addEventListener('click', () => { quiz.questions.push(newQuestion()); dirty = true; renderQuestions(); $('#questions').lastElementChild.querySelector('input').focus(); });
-  $('#addTF').addEventListener('click', () => { quiz.questions.push(newQuestion(true)); dirty = true; renderQuestions(); $('#questions').lastElementChild.querySelector('input').focus(); });
+  function add(q) {
+    quiz.questions.push(q);
+    dirty = true;
+    renderQuestions();
+    $('#questions').lastElementChild.querySelector('input').focus();
+  }
+  function renderAddButtons() {
+    const party = partyGame();
+    const buttons = [];
+    if (!party) buttons.push(['choice', '＋ Add question'], ['tf', '＋ True / False']);
+    if (party?.question) buttons.push([quiz.game, '＋ Add question']);
+    else Object.entries(CREATIVE).forEach(([type, c]) => buttons.push([type, `${c.icon} ${c.label}${party ? '' : ' & vote'}`]));
+    $('#addRow').innerHTML = buttons.map(([type, label], i) => `<button class="${i ? '' : 'btn-primary'}" data-add="${type}">${esc(label)}</button>`).join('');
+  }
+  $('#addRow').addEventListener('click', (e) => {
+    const type = e.target.closest('[data-add]')?.dataset.add;
+    if (type) add(type === 'choice' ? newQuestion() : type === 'tf' ? newQuestion(true) : newOpen(type));
+  });
+  $('#rounds').addEventListener('change', (e) => { quiz.rounds = Number(e.target.value); dirty = true; });
 
   $('#saveBtn').addEventListener('click', async () => {
     let body;
@@ -179,12 +241,13 @@
     try {
       const saved = quizId
         ? await api(`/api/quizzes/${quizId}`, { method: 'PUT', body })
-        : await api('/api/quizzes', { method: 'POST', body });
+        : await api(`/api/quizzes${$('#site').checked ? '?site=1' : ''}`, { method: 'POST', body });
       quizId = saved.id;
       history.replaceState(null, '', `/edit?id=${saved.id}`);
       dirty = false;
+      showSharing(saved);
       toast('Saved ✓');
-    } catch (e) { toast(e.message, true); }
+    } catch (e) { toast(e.status === 401 ? 'You are signed out. Sign in again in another tab, then come back and save.' : e.message, true); }
   });
 
   $('#exportBtn').addEventListener('click', () => {
@@ -196,25 +259,37 @@
 
   window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
-  // Suggest the standard types plus any already used by other quizzes.
-  function fillTypes(extra = []) {
-    const seen = new Map();
-    [...QUIZ_TYPES, ...extra].forEach((t) => { if (t && !seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), t); });
-    $('#typeList').innerHTML = [...seen.values()].map((t) => `<option value="${esc(t)}"></option>`).join('');
+  // Who sees this quiz once it is saved.
+  function showSharing(q) {
+    $('#siteRow').classList.add('hidden');
+    $('#shareNote').textContent = q.site ? 'Site-wide game: everyone sees your changes when you save.'
+      : q.published ? 'This quiz is in the quiz store, and your changes show up there when you save.' : '';
+    $('#shareNote').classList.toggle('hidden', !$('#shareNote').textContent);
   }
-  fillTypes();
-  api('/api/quizzes').then((list) => fillTypes(list.map((q) => q.type))).catch(() => {});
 
   (async () => {
+    const { user } = await me;
+    if (!user) return location.replace(loginUrl());
+    if (user.admin && !quizId) {
+      $('#siteRow').classList.remove('hidden');
+      $('#site').checked = params.get('site') === '1';
+    }
     if (quizId) {
       try {
         quiz = await api(`/api/quizzes/${quizId}`);
+        if (!quiz.canEdit) throw new Error('You can only change your own quizzes. Copy this one to make your own version.');
+        showSharing(quiz);
+        if (quiz.mode === 'party') quiz.game ||= 'duel';
         document.title = `Edit: ${quiz.title} · YeetQuiz`;
         // show 4 answer slots for editing convenience
-        quiz.questions.forEach((q) => { while (q.answers.length < 4 && !(q.answers.length === 2 && /^(true|false)$/i.test(q.answers[0]))) q.answers.push(''); });
-      } catch (e) { toast(e.message, true); quizId = null; }
+        quiz.questions.forEach((q) => { if (!q.answers) return; while (q.answers.length < 4 && !(q.answers.length === 2 && /^(true|false)$/i.test(q.answers[0]))) q.answers.push(''); });
+      } catch (e) {
+        $('main').innerHTML = `<div class="empty"><h2>${esc(e.message)}</h2><a class="btn btn-primary" href="/">Back to quizzes</a></div>`;
+        $('#saveBtn').disabled = $('#exportBtn').disabled = true;
+        return;
+      }
     } else {
-      quiz.questions.push(newQuestion());
+      quiz.questions.push(quiz.mode === 'party' ? newOpen(partyGame().question ? quiz.game : 'freetext') : newQuestion());
     }
     fillMeta();
     renderQuestions();

@@ -1,12 +1,11 @@
 {
   "title": "World Wonders Warm-up",
   "description": "A short example quiz. Edit it, or import your own JSON.",
-  "type": "General knowledge",
-  "coverImage": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e6/Paris_Night.jpg/640px-Paris_Night.jpg",
+  "coverImage": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e6/Paris_Night.jpg/960px-Paris_Night.jpg",
   "questions": [
     {
       "question": "In which city is the Eiffel Tower?",
-      "image": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Tour_Eiffel_Wikimedia_Commons.jpg/480px-Tour_Eiffel_Wikimedia_Commons.jpg",
+      "image": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Tour_Eiffel_Wikimedia_Commons.jpg/960px-Tour_Eiffel_Wikimedia_Commons.jpg",
       "timeLimit": 20,
       "answers": ["London", "Paris", "Rome", "Berlin"],
       "correct": 1
