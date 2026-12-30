@@ -1,0 +1,18 @@
+{
+  "title": "Who Would Do That?",
+  "mode": "party",
+  "game": "likely",
+  "description": "Point at your friends. 3 or more players.",
+  "questions": [
+    {"question": "Who would survive longest in a zombie apocalypse?"},
+    {"question": "Who is most likely to laugh at the worst possible moment?"},
+    {"question": "Who would get lost in their own neighbourhood?"},
+    {"question": "Who is most likely to become famous by accident?"},
+    {"question": "Who would adopt ten cats?"},
+    {"question": "Who is most likely to fall asleep at a party?"},
+    {"question": "Who would win a hot dog eating contest?"},
+    {"question": "Who is most likely to reply three weeks later?"},
+    {"question": "Who would be the best secret agent?"},
+    {"question": "Who is most likely to start a cult?"}
+  ]
+}

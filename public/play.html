@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Play · YeetQuiz</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=5">
 </head>
 <body>
   <div class="player-stage">
@@ -16,11 +16,13 @@
       <span id="qCounter"></span>
       <span class="score-chip hidden" id="meScore">0</span>
     </div>
+    <div id="hostAway" class="hidden" role="status" style="position:sticky;top:0;z-index:20;background:#f5b301;color:var(--ink);padding:10px 16px;font-weight:800;text-align:center">The host is away. Stay here, the game continues when they are back.</div>
     <div class="player-main" id="view"></div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/js/common.js"></script>
+  <script src="/js/common.js?v=3"></script>
+  <script src="/js/draw.js?v=3"></script>
   <script>
   'use strict';
   const view = $('#view');
@@ -29,25 +31,71 @@
   let me = null; // { pin, playerId, name }
   let stopTimer = null;
   let finished = false;
-  const socket = io({ transports: ['websocket', 'polling'], autoConnect: false });
+  // Unsent answer to the current creative question. Survives a reconnect.
+  let draft = { key: '' };
+  let timeUp = false; // writing has closed, don't start another prompt
+  let submitDraft = null; // hands in the draft, set while writing or drawing
+  let dropped = false; // lost the connection since we last had our seat
+  let quietFail = false; // don't explain a failed rejoin the player didn't ask for
+  let seated = false; // the server knows this connection is us
+  let pending = null; // answer or vote the server has not confirmed yet
+  const socket = io({ transports: ['websocket', 'polling'], autoConnect: false, reconnectionDelay: 500, reconnectionDelayMax: 2000 });
 
   const KEY = 'yeetquiz:player';
+  const DRAFT_KEY = 'yeetquiz:draft';
   const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
 
   function setView(html, bg = '') {
     if (stopTimer) { stopTimer(); stopTimer = null; }
+    submitDraft = null;
     document.body.classList.remove('player-bg-good', 'player-bg-bad');
     if (bg) document.body.classList.add(bg);
     view.innerHTML = html;
   }
   function center(html, bg) { setView(`<div class="player-center">${html}</div>`, bg); }
-  function emit(ev, data) {
-    return new Promise((resolve) => socket.emit(ev, data || {}, (res) => resolve(res || {})));
+
+  // Sends an answer or vote. If the connection is down, or drops before the
+  // server confirms, takeSeat() sends it again as long as that turn is open.
+  // `data` is a function, so edits made while offline are included.
+  function submit(ev, data, turn, task) {
+    return new Promise((resolve) => {
+      pending = { ev, data, turn, task, resolve };
+      if (seated) deliver();
+      else toast("You're offline. We'll send it when you're back.", true);
+    });
+  }
+  // `state` is the server's snapshot when this is a repeat after a reconnect.
+  function deliver(state) {
+    const p = pending;
+    const screen = view.firstElementChild;
+    const slow = setTimeout(checkLink, 2000);
+    socket.emit(p.ev, p.data(), (res) => {
+      clearTimeout(slow);
+      if (pending === p) pending = null;
+      if (!state || res.ok || !screen.isConnected) return p.resolve(res);
+      // Refused: what we were looking at may be outdated.
+      toast(res.error, true);
+      applyState(state);
+    });
+  }
+  function stillOpen(p, s) {
+    if (s.turn !== p.turn || s.answered || s.voted) return false;
+    return s.state !== 'write' || s.screen.data.tasks.some((t) => t.id === p.task);
+  }
+
+  // A dead connection can look open for a while. If the server does not reply
+  // soon, drop the connection so that a new one is made right away.
+  function checkLink() {
+    // a drawing can take a while to upload on a slow network
+    if (!me || !seated || pending?.data().drawing) return;
+    const engine = socket.io.engine;
+    socket.timeout(3000).emit('player:ping', {}, (err) => { if (err && socket.io.engine === engine) engine.close(); });
   }
   function setScore(score) {
     $('#meScore').textContent = Number(score || 0).toLocaleString();
     $('#meScore').classList.remove('hidden');
   }
+  function setHostAway(away) { $('#hostAway').classList.toggle('hidden', !away); }
   function buzz(ms) { try { navigator.vibrate?.(ms); } catch (_) { /* ignore */ } }
   function ordinal(n) {
     const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
@@ -57,6 +105,7 @@
   // ---------- join flow ----------
 
   function showPinForm(err) {
+    setHostAway(false);
     $('#qCounter').textContent = '';
     center(`
       <h1 class="big-title">Join a game</h1>
@@ -75,15 +124,14 @@
   }
 
   async function checkPin(silent) {
+    if (hasSeat()) return rejoin(silent);
     try {
       const g = await api(`/api/games/${pin}`);
       history.replaceState(null, '', `/play?pin=${pin}`);
-      if (saved && saved.pin === pin) return rejoin();
       if (!g.joinable) return showPinForm(g.state === 'podium' ? 'That game has finished.' : 'That game has already started or is locked.');
       showNameForm(g.title);
     } catch (e) {
-      if (saved && saved.pin === pin) localStorage.removeItem(KEY);
-      showPinForm(silent ? '' : e.message);
+      showPinForm(e.message);
     }
   }
 
@@ -107,12 +155,12 @@
       const btn = e.target.querySelector('button');
       btn.disabled = true;
       await ensureSocket();
-      const res = await emit('player:join', { pin, name });
-      btn.disabled = false;
-      if (!res.ok) return toast(res.error, true);
-      me = { pin, playerId: res.playerId, name: res.name };
-      localStorage.setItem(KEY, JSON.stringify(me));
-      applyState(res.state);
+      socket.timeout(8000).emit('player:join', { pin, name }, (err, res) => {
+        btn.disabled = false;
+        if (err) return toast('No reply from the server. Try again.', true);
+        if (!res.ok) return toast(res.error, true);
+        takeSeat(res);
+      });
     });
   }
 
@@ -121,17 +169,50 @@
     return new Promise((resolve) => { socket.once('connect', resolve); socket.connect(); });
   }
 
-  async function rejoin() {
-    await ensureSocket();
-    const res = await emit('player:join', { pin, playerId: saved.playerId, name: saved.name });
-    if (res.ok) {
-      me = { pin, playerId: res.playerId, name: res.name };
-      localStorage.setItem(KEY, JSON.stringify(me));
-      applyState(res.state);
-    } else {
+  function hasSeat() {
+    const seat = JSON.parse(localStorage.getItem(KEY) || 'null');
+    return !!seat && seat.pin === pin;
+  }
+
+  // Back after a reload or in a reopened tab. The saved identity is only
+  // dropped when the server says the seat is gone, never on a network error.
+  function rejoin(silent) {
+    history.replaceState(null, '', `/play?pin=${pin}`);
+    me = JSON.parse(localStorage.getItem(KEY));
+    quietFail = !!silent;
+    center('<div class="spinner"></div><h2>Getting you back in…</h2>');
+    if (socket.connected) claimSeat(); else socket.connect();
+  }
+
+  // Runs on every (re)connect.
+  function claimSeat() {
+    if (!me) return;
+    socket.emit('player:join', me, (res) => {
+      if (!me) return;
+      if (res.ok) return takeSeat(res);
       localStorage.removeItem(KEY);
-      showPinForm(res.error);
+      me = null;
+      pending = null;
+      if (!finished) showPinForm(quietFail ? '' : res.error); // else leave the final scoreboard up
+    });
+  }
+
+  function takeSeat(res) {
+    // The server may have given us a new seat, so always keep the latest ID.
+    me = { pin, playerId: res.playerId, name: res.name };
+    localStorage.setItem(KEY, JSON.stringify(me));
+    seated = true;
+    quietFail = false;
+    setHostAway(res.state.hostAway);
+    if (dropped) toast("You're back in!");
+    dropped = false;
+    if (pending && stillOpen(pending, res.state)) return deliver(res.state);
+    pending = null;
+    if (!draft.key) { // page was reloaded: pick up a half-written answer
+      const kept = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+      if (kept && kept.seat === me.playerId) draft = kept;
     }
+    applyState(res.state);
   }
 
   // When reconnecting mid-game, show something sensible for the current phase.
@@ -139,11 +220,14 @@
     $('#meName').textContent = me.name;
     setScore(s.score);
     if (s.state === 'lobby') return showWaiting();
+    counter(s);
     if (s.state === 'question' && s.question) {
-      if (s.answered) return showLocked();
+      if (s.answered) return CREATIVE[s.question.type] ? showSent('Answer sent!') : showLocked(s.question.answers[s.choice], s.choice);
       return showQuestion(s.question);
     }
-    if (s.state === 'podium') return center('<h1 class="big-title">Game over</h1><p class="muted">Check the big screen for results.</p>');
+    if (s.screen) return SCREENS[s.screen.event](s.screen.data);
+    if (s.state === 'vote') return s.voted ? showSent('Vote counted!') : showVote(s.vote);
+    if (s.state === 'podium') return showPodium(s.podium);
     center('<div class="spinner"></div><h2>Get ready for the next question…</h2>');
   }
 
@@ -162,21 +246,186 @@
     $('#qCounter').textContent = `${d.index + 1} / ${d.total}`;
     center(`
       <div class="pill">Question ${d.index + 1}</div>
+      ${CREATIVE[d.type] ? `<div class="pill">${CREATIVE[d.type].icon} ${CREATIVE[d.type].label}, then vote</div>` : ''}
       ${d.points === 2 ? '<div class="pill">✨ Double points</div>' : ''}
       <h1 class="big-title" style="font-size:26px">${esc(d.question)}</h1>
       <div class="spinner"></div>`);
   }
 
   function showDealing(d) {
-    $('#qCounter').textContent = `${d.index + 1} / ${d.total}`;
+    counter(d);
     center(`
       <div class="result-icon">👀</div>
       <h1 class="big-title" style="font-size:26px">${esc(d.question)}</h1>
       <p class="muted" style="font-size:18px;font-weight:700">Here come the answers. Look at the big screen!</p>`);
   }
 
+  function runBar(d) {
+    const bar = $('#bar');
+    const total = d.timeLimit * 1000;
+    stopTimer = countdown(d.endsAt, d.serverNow, (left) => { bar.style.transform = `scaleX(${left / total})`; });
+  }
+
+  // Write or draw an answer.
+  // d.key identifies the prompt, so a draft is only restored for the same one.
+  function showCreative(d, onSent = () => showSent('Answer sent!')) {
+    if (draft.key !== d.key) draft = { key: d.key, text: '', items: ['', '', ''], strokes: [] };
+    const mine = draft;
+    const kind = CREATIVE[d.type];
+    const drawing = d.type === 'drawing';
+    const triple = d.type === 'triple';
+    const note = d.label || (d.type === 'freetext' || drawing ? '' : kind.todo);
+    setView(`
+      <div class="progress-bar"><div id="bar"></div></div>
+      ${note ? `<div class="task-note">${esc(note)}</div>` : ''}
+      <div class="player-q">${esc(d.question)}</div>
+      ${d.image ? `<img class="player-img" src="${esc(d.image)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+      ${d.drawing ? `<div class="exhibit small">${drawingSvg(d.drawing)}</div>` : ''}
+      ${drawing ? '<div id="pad"></div>'
+        : triple ? mine.items.map((x, i) => `<input class="write" data-item="${i}" maxlength="40" value="${esc(x)}" placeholder="${i + 1}." aria-label="Thing ${i + 1}" autocomplete="off">`).join('')
+          : `
+        <textarea class="write" id="write" maxlength="120" rows="${d.type === 'freetext' ? 3 : 2}" placeholder="${esc(d.placeholder || kind.placeholder)}" aria-label="Your answer" enterkeyhint="send"></textarea>
+        <div class="muted" id="left" style="text-align:right;font-weight:800"></div>`}
+      <button class="btn-primary btn-lg" id="sendBtn">Send answer</button>`);
+    runBar(d);
+    const btn = $('#sendBtn');
+    const empty = () => (drawing ? !mine.strokes.length : triple ? !mine.items.some((x) => x.trim()) : !mine.text.trim());
+    const send = async () => {
+      if (btn.disabled) return;
+      if (empty()) return toast(drawing ? 'Draw something first' : 'Write something first', true);
+      if (triple && !timeUp && !mine.items.every((x) => x.trim())) return toast('Write all three', true);
+      btn.disabled = true;
+      const answer = () => ({ task: d.task, ...(drawing ? { drawing: mine.strokes } : triple ? { items: mine.items } : { text: mine.text }) });
+      const res = await submit('player:answer', answer, d.turn, d.task);
+      if (!btn.isConnected) return; // the game has moved on
+      if (!res.ok && res.error !== 'Already answered') { btn.disabled = false; return toast(res.error, true); }
+      buzz(30);
+      onSent();
+    };
+    btn.addEventListener('click', send);
+    if (drawing) {
+      drawPad($('#pad'), mine.strokes);
+    } else if (triple) {
+      const boxes = $$('[data-item]');
+      boxes.forEach((box, i) => {
+        box.addEventListener('input', () => { mine.items[i] = box.value; });
+        box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (boxes[i + 1]) boxes[i + 1].focus(); else send(); } });
+      });
+      boxes[0].focus();
+    } else {
+      const box = $('#write');
+      const count = () => { $('#left').textContent = `${120 - box.value.length} left`; };
+      box.value = mine.text;
+      count();
+      box.addEventListener('input', () => { mine.text = box.value; count(); });
+      box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); } });
+      box.focus();
+    }
+    // Time ran out: send what we have, or just wait for the vote.
+    submitDraft = () => (empty() ? center('<h1 class="big-title">Time\'s up!</h1><p class="muted" style="font-weight:700">You can still vote.</p><div class="spinner"></div>') : send());
+  }
+
+  // ---------- party games ----------
+
+  function counter(d) { $('#qCounter').textContent = `${d.index + 1} / ${d.total}`; }
+
+  function showWatch(text) {
+    center(`<div class="result-icon">📺</div><h1 class="big-title" style="font-size:28px">${esc(text)}</h1>`);
+  }
+
+  function showPartyIntro(d) {
+    counter(d);
+    center(`
+      <div class="result-icon">${d.icon}</div>
+      <h1 class="big-title">${esc(d.title)}</h1>
+      <p style="font-weight:800;font-size:18px">${esc(d.text)}</p>`);
+  }
+
+  // Each player has their own prompts, answered one at a time.
+  function showPartyWrite(d) {
+    counter(d);
+    timeUp = false;
+    const next = () => {
+      if (!d.count) return showWatch('Nothing to do right now. Get ready to vote!');
+      if (!d.tasks.length || timeUp) return showSent('All done!');
+      const task = d.tasks[0];
+      const label = d.count > 1 ? `Prompt ${d.count - d.tasks.length + 1} of ${d.count}` : '';
+      const kind = CREATIVE[task.type];
+      showCreative({
+        ...task,
+        label: task.label || [label, label && kind.todo].filter(Boolean).join(': '),
+        task: task.id,
+        turn: d.turn,
+        key: `p${d.step}:${task.id}`,
+        timeLimit: d.timeLimit, endsAt: d.endsAt, serverNow: d.serverNow,
+      }, () => { d.tasks.shift(); next(); });
+    };
+    next();
+  }
+
+  function showPartyResult(d) {
+    counter(d);
+    setScore(d.score);
+    if (!d.title) return showWatch('Look at the big screen!');
+    if (d.good) buzz([40, 60, 40]);
+    center(`
+      <div class="result-icon">${d.icon}</div>
+      <h1 class="big-title">${esc(d.title)}</h1>
+      ${d.text ? `<p style="font-weight:800;font-size:18px;margin:0">${esc(d.text)}</p>` : ''}
+      ${d.points ? `<div class="score-chip" style="font-size:24px">+${d.points.toLocaleString()}</div>` : ''}
+      ${placeHtml(d)}`, d.good ? 'player-bg-good' : '');
+  }
+
+  function showSent(title) {
+    center(`
+      <div class="result-icon">📨</div>
+      <h1 class="big-title" style="font-size:30px">${title}</h1>
+      <p class="muted" style="font-weight:700">Waiting for the others…</p>
+      <div class="spinner"></div>`);
+  }
+
+  function showVote(d) {
+    counter(d);
+    if (!d.entries) return showWatch(d.waiting);
+    setView(`
+      <div class="progress-bar"><div id="bar"></div></div>
+      <div class="player-q">${esc(d.question)}</div>
+      ${d.drawing ? `<div class="exhibit small">${drawingSvg(d.drawing)}</div>` : ''}
+      <div style="text-align:center;font-weight:900;font-size:20px">${d.layout === 'lies' ? 'Which one is true?' : d.layout === 'people' ? 'Who fits best?' : 'Tap your favourite'}</div>
+      <div class="ballot ${d.type} ${d.layout || ''}">
+        ${d.entries.map((e, i) => `<button class="vote" data-id="${e.id}" ${e.drawing ? `aria-label="Drawing ${i + 1}"` : ''}>${answerHtml(e, d)}</button>`).join('')}
+      </div>`);
+    window.scrollTo(0, 0);
+    runBar(d);
+    $$('.vote').forEach((b) => b.addEventListener('click', async () => {
+      $$('.vote').forEach((x) => { x.disabled = true; });
+      buzz(30);
+      const res = await submit('player:vote', () => ({ entry: Number(b.dataset.id) }), d.turn);
+      if (!b.isConnected) return; // the game has moved on
+      if (!res.ok && res.error !== 'Already voted') {
+        $$('.vote').forEach((x) => { x.disabled = false; });
+        return toast(res.error, true);
+      }
+      showSent('Vote counted!');
+    }));
+  }
+
+  function showVoteResult(d) {
+    setScore(d.score);
+    if (d.favourite) buzz([40, 60, 40]);
+    const title = d.favourite ? 'Crowd favourite!' : !d.answered ? 'No answer this time' : d.votes ? 'Nice one!' : 'No votes this time';
+    center(`
+      <div class="result-icon">${d.favourite ? '👑' : d.votes ? '👏' : '🦗'}</div>
+      <h1 class="big-title">${title}</h1>
+      ${d.answered ? `<p style="font-weight:800;font-size:18px;margin:0">You got ${plural(d.votes, 'vote')}</p>` : ''}
+      ${d.points ? `<div class="score-chip" style="font-size:24px">+${d.points.toLocaleString()}</div>` : ''}
+      ${placeHtml(d)}`, d.favourite ? 'player-bg-good' : '');
+  }
+
   function showQuestion(d) {
     $('#qCounter').textContent = `${d.index + 1} / ${d.total}`;
+    timeUp = false;
+    if (CREATIVE[d.type]) return showCreative({ ...d, key: `q${d.index}` });
     setView(`
       <div class="progress-bar"><div id="bar"></div></div>
       <div class="player-q">${esc(d.question)}</div>
@@ -189,13 +438,12 @@
             <span class="txt">${esc(a)}</span>
           </button>`).join('')}
       </div>`);
-    const bar = $('#bar');
-    const total = d.timeLimit * 1000;
-    stopTimer = countdown(d.endsAt, d.serverNow, (left) => { bar.style.transform = `scaleX(${left / total})`; });
+    runBar(d);
     $$('.tap').forEach((b) => b.addEventListener('click', async () => {
       $$('.tap').forEach((x) => { x.disabled = true; if (x !== b) x.style.opacity = '.35'; });
       buzz(30);
-      const res = await emit('player:answer', { choice: Number(b.dataset.i) });
+      const res = await submit('player:answer', () => ({ choice: Number(b.dataset.i) }), d.turn);
+      if (!b.isConnected) return; // the game has moved on
       if (!res.ok) {
         toast(res.error, true);
         if (res.error !== 'Already answered') return;
@@ -212,7 +460,13 @@
       <div class="spinner"></div>`);
   }
 
+  function placeHtml(d) {
+    return `<p style="font-weight:800;font-size:18px">You're in ${ordinal(d.rank)} place${d.ahead ? `,<br><span class="muted">${d.ahead.gap.toLocaleString()} pts behind ${esc(d.ahead.name)}</span>` : ' 🥇'}</p>`;
+  }
+
   function showResult(d) {
+    counter(d);
+    if (d.creative) return showVoteResult(d);
     setScore(d.score);
     if (d.correct) buzz([40, 60, 40]); else buzz(200);
     const head = d.correct
@@ -223,11 +477,12 @@
       ${d.correct
         ? `<div class="score-chip" style="font-size:24px">+${d.points.toLocaleString()}</div>${d.streak >= 2 ? `<div class="pill">🔥 Answer streak ${d.streak}</div>` : ''}`
         : `<p style="font-weight:800">Correct: ${d.correctAnswers.map(esc).join(' / ')}</p>`}
-      <p style="font-weight:800;font-size:18px">You're in ${ordinal(d.rank)} place${d.ahead ? `,<br><span class="muted">${d.ahead.gap.toLocaleString()} pts behind ${esc(d.ahead.name)}</span>` : ' 🥇'}</p>`,
+      ${placeHtml(d)}`,
     d.correct ? 'player-bg-good' : 'player-bg-bad');
   }
 
   function showStanding(d) {
+    counter(d);
     setScore(d.score);
     center(`
       <div class="pill">Leaderboard</div>
@@ -237,50 +492,69 @@
   }
 
   function showPodium(d) {
-    setScore(d.score);
+    const mine = d.board.find((p) => p.name === d.name);
+    setScore(mine.score);
     $('#qCounter').textContent = '';
-    const medal = d.rank === 1 ? '🥇' : d.rank === 2 ? '🥈' : d.rank === 3 ? '🥉' : '🎉';
     center(`
-      <div class="result-icon">${medal}</div>
-      <h1 class="big-title">${d.rank <= 3 ? 'On the podium!' : 'Game over'}</h1>
-      <p style="font-weight:800;font-size:20px">You finished ${ordinal(d.rank)} of ${d.playerCount}</p>
-      <p class="muted" style="font-weight:700">${d.score.toLocaleString()} pts · ${d.correctCount} of ${d.total} correct</p>
-      <a class="btn btn-primary" href="/play">Join another game</a>`);
-    if (d.rank <= 3) confetti(80);
+      <div class="result-icon">${mine.rank <= 3 ? rankLabel(mine.rank) : '🎉'}</div>
+      <h1 class="big-title">${mine.rank <= 3 ? 'On the podium!' : 'Game over'}</h1>
+      <p style="font-weight:800;font-size:20px;margin:0">You finished ${ordinal(mine.rank)} of ${d.board.length}</p>
+      <h2 style="margin:10px 0 0">Scoreboard</h2>
+      ${scoreboardHtml(d, d.name)}
+      <a class="btn btn-primary" id="againBtn" href="/play">Join another game</a>`);
+    // The seat is kept until then, so a reload shows the scoreboard again.
+    $('#againBtn').addEventListener('click', () => localStorage.removeItem(KEY));
+    window.scrollTo(0, 0);
+    if (mine.rank <= 3 && !finished) confetti(80);
     finished = true;
-    localStorage.removeItem(KEY);
   }
 
+  const SCREENS = { 'party:intro': showPartyIntro, 'party:write': showPartyWrite, 'party:result': showPartyResult, 'game:vote': showVote, 'game:intro': showIntro, 'game:dealing': showDealing, 'game:result': showResult, 'game:standing': showStanding };
+  socket.on('party:intro', showPartyIntro);
+  socket.on('party:write', showPartyWrite);
+  socket.on('party:result', showPartyResult);
   socket.on('game:intro', showIntro);
   socket.on('game:dealing', showDealing);
   socket.on('game:question', showQuestion);
+  socket.on('game:timeup', () => { timeUp = true; submitDraft?.(); });
+  socket.on('game:vote', showVote);
   socket.on('game:result', showResult);
   socket.on('game:standing', showStanding);
   socket.on('game:podium', showPodium);
+  socket.on('host:status', (d) => setHostAway(d.away));
   socket.on('game:ended', () => {
+    setHostAway(false);
     localStorage.removeItem(KEY);
     if (!finished) center('<h1 class="big-title">The host ended the game</h1><a class="btn btn-primary" href="/play">Join another game</a>');
     me = null;
   });
   socket.on('player:kicked', () => {
+    setHostAway(false);
     localStorage.removeItem(KEY);
     me = null;
     center('<h1 class="big-title">You were removed from the game</h1><a class="btn btn-primary" href="/play">Join again</a>');
   });
   socket.on('player:replaced', () => {
+    setHostAway(false);
     me = null;
     socket.disconnect();
     center('<h1 class="big-title">You joined from another tab</h1><p class="muted">Close this one.</p>');
   });
 
   // Auto rejoin after the network drops (phone screen lock, wifi switch…)
-  socket.on('connect', async () => {
+  socket.on('connect', claimSeat);
+  socket.on('disconnect', () => {
+    seated = false;
     if (!me) return;
-    const res = await emit('player:join', { pin: me.pin, playerId: me.playerId, name: me.name });
-    if (res.ok) applyState(res.state);
-    else { localStorage.removeItem(KEY); me = null; showPinForm(res.error); }
+    dropped = true;
+    toast('Connection lost, reconnecting…', true);
   });
-  socket.on('disconnect', () => { if (me) toast('Connection lost, reconnecting…', true); });
+  window.addEventListener('online', checkLink);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return checkLink();
+    // The browser may discard a hidden page, so keep the unsent answer.
+    if (me && draft.key) localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...draft, seat: me.playerId }));
+  });
 
   if (pin.length === 6) checkPin();
   else if (saved && saved.pin) { pin = saved.pin; checkPin(true); }
