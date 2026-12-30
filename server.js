@@ -17,7 +17,10 @@ const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
 const store = new QuizStore(DATA_DIR);
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { pingInterval: 10000, pingTimeout: 20000 });
+// A connection that dies silently (phone asleep, Wi-Fi switch) is noticed within
+// pingInterval + pingTimeout, on both sides. Going lower would cut off phones
+// that are busy uploading a big drawing on a slow network.
+const io = new Server(server, { pingInterval: 5000, pingTimeout: 10000 });
 const games = new GameManager(io);
 
 app.disable('x-powered-by');
@@ -172,7 +175,7 @@ io.on('connection', (socket) => {
 
   on('host:kick', ({ playerId }, cb) => {
     const g = hostGame();
-    if (!g) return ack(cb, { ok: false });
+    if (!g) return ack(cb, { ok: false, error: 'Not hosting' });
     g.kick(playerId);
     ack(cb, { ok: true });
   });
@@ -188,7 +191,8 @@ io.on('connection', (socket) => {
 
   on('host:end', (_, cb) => {
     const g = hostGame();
-    if (g) g.end();
+    if (!g) return ack(cb, { ok: false, error: 'Not hosting' });
+    g.end();
     ack(cb, { ok: true });
   });
 
@@ -197,6 +201,9 @@ io.on('connection', (socket) => {
     if (!g) return ack(cb, { ok: false, error: 'No game with that PIN.' });
     ack(cb, g.join(socket, { name: typeof name === 'string' ? name : '', playerId }));
   });
+
+  // Lets a phone check that its connection still works.
+  on('player:ping', (_, cb) => ack(cb, { ok: true }));
 
   on('player:answer', (data, cb) => {
     const ref = socket.data.player;
