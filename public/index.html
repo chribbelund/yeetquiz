@@ -31,16 +31,6 @@
     <div id="running"></div>
 
     <div class="section-head">
-      <h2 id="mineTitle">Make your own</h2>
-      <span class="spacer"></span>
-      <button id="importBtn">⬆ Import JSON</button>
-      <a class="btn btn-primary" href="/edit">＋ New quiz</a>
-      <button class="btn-party" id="partyBtn">🎉 New party game</button>
-    </div>
-    <p class="muted-light" id="mineNote">Hosting and playing need no account. <a href="/login">Sign in or create one</a> to make your own quizzes and share them.</p>
-    <div class="quiz-grid" id="mineGrid"></div>
-
-    <div class="section-head">
       <h2>Ready to play</h2>
       <span class="spacer"></span>
       <input class="search" id="search" type="search" placeholder="Search…" aria-label="Search quizzes">
@@ -56,6 +46,18 @@
       </div>
       <div class="quiz-grid" id="storeGrid"></div>
     </div>
+
+    <section id="mineSection">
+    <div class="section-head">
+      <h2 id="mineTitle">Make your own</h2>
+      <span class="spacer"></span>
+      <button id="importBtn">⬆ Import JSON</button>
+      <a class="btn btn-primary" href="/edit">＋ New quiz</a>
+      <button class="btn-party" id="partyBtn">🎉 New party game</button>
+    </div>
+    <p class="muted-light" id="mineNote">Hosting and playing need no account. <a href="/login">Sign in or create one</a> to make your own quizzes and share them.</p>
+    <div class="quiz-grid" id="mineGrid"></div>
+    </section>
   </main>
 
   <div class="modal-bg hidden" id="partyModal">
@@ -153,7 +155,10 @@
       }
     } catch (e) { toast(e.message, true); }
   }
-  me.then(({ user }) => $('#importSiteRow').classList.toggle('hidden', !user?.admin));
+  me.then(({ user }) => {
+    $('#importSiteRow').classList.toggle('hidden', !user?.admin);
+    if (user) $('#running').after($('#mineSection')); // your own come first
+  });
 
   $('#search').addEventListener('input', render);
 

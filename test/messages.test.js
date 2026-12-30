@@ -91,6 +91,7 @@ before(async () => {
     child.stdout.on('data', (d) => { if (String(d).includes('listening')) resolve(); });
     child.once('exit', () => reject(new Error(`server did not start: ${log}`)));
   });
+  log = ''; // only what the tests below cause matters
   bystander = await newGame(quizId);
   sockets = [];
 });
@@ -104,10 +105,10 @@ afterEach(async () => {
 });
 
 after(() => {
-  assert.equal(log, ''); // bad input is turned away quietly, not logged as an error
   if (bystander) [bystander.host, ...bystander.players].forEach((s) => s.close());
   if (child) child.kill('SIGKILL');
   fs.rmSync(dataDir, { recursive: true, force: true });
+  assert.equal(log, ''); // bad input is turned away quietly, not logged as an error
 });
 
 const EVENTS = ['host:create', 'host:resume', 'host:start', 'host:next', 'host:kick', 'host:lock', 'host:end', 'player:join', 'player:answer', 'player:vote'];

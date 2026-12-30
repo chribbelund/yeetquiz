@@ -39,7 +39,7 @@ me.then(({ user }) => {
   const onLogin = location.pathname === '/login';
   nav.innerHTML = link('/store', 'Quiz store')
     + (user?.admin ? link('/admin', 'Admin') : '')
-    + (user ? link('/account', user.name) : link(onLogin ? '/login' : loginUrl(), 'Sign in'));
+    + (user ? link('/account', `👤 ${user.name}`) : link(onLogin ? '/login' : loginUrl(), 'Sign in'));
 });
 
 // ---------- quiz cards ----------
