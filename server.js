@@ -116,7 +116,23 @@ io.on('connection', (socket) => {
     return g && g.hostSocket && g.hostSocket.id === socket.id ? g : null;
   };
 
-  socket.on('host:create', async ({ quizId } = {}, cb) => {
+  // Anyone can send anything here, and an error thrown in a listener would take
+  // the whole server (and every live game) down. So handlers always get an
+  // object, and whatever they still trip over ends as an error reply.
+  const on = (event, handler) => socket.on(event, async (...args) => {
+    const cb = typeof args[args.length - 1] === 'function' ? args.pop() : undefined;
+    const data = args[0] === undefined ? {} : args[0];
+    const invalid = { ok: false, error: 'Invalid message' };
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return ack(cb, invalid);
+    try {
+      await handler(data, cb);
+    } catch (e) {
+      console.error(`${event} failed:`, e);
+      ack(cb, invalid);
+    }
+  });
+
+  on('host:create', async ({ quizId }, cb) => {
     try {
       const quiz = await store.get(String(quizId || ''));
       if (!quiz) return ack(cb, { ok: false, error: 'Quiz not found' });
@@ -129,7 +145,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('host:resume', ({ pin, hostToken } = {}, cb) => {
+  on('host:resume', ({ pin, hostToken }, cb) => {
     const g = games.get(pin);
     if (!g || g.hostToken !== hostToken) return ack(cb, { ok: false, error: 'Game not found' });
     g.attachHost(socket);
@@ -137,58 +153,59 @@ io.on('connection', (socket) => {
     g.replayForHost();
   });
 
-  socket.on('host:start', (_, cb) => {
+  on('host:start', (_, cb) => {
     const g = hostGame();
     if (!g) return ack(cb, { ok: false, error: 'Not hosting' });
     ack(cb, g.start());
   });
 
-  socket.on('host:next', (_, cb) => {
+  on('host:next', (_, cb) => {
     const g = hostGame();
     if (!g) return ack(cb, { ok: false, error: 'Not hosting' });
     g.next();
     ack(cb, { ok: true });
   });
 
-  socket.on('host:kick', ({ playerId } = {}, cb) => {
+  on('host:kick', ({ playerId }, cb) => {
     const g = hostGame();
     if (!g) return ack(cb, { ok: false });
     g.kick(playerId);
     ack(cb, { ok: true });
   });
 
-  socket.on('host:lock', ({ locked } = {}, cb) => {
+  on('host:lock', ({ locked }, cb) => {
     const g = hostGame();
     if (!g || g.state !== 'lobby') return ack(cb, { ok: false });
-    g.locked = !!locked;
+    if (typeof locked !== 'boolean') return ack(cb, { ok: false, error: 'Invalid message' });
+    g.locked = locked;
     g.broadcastLobby();
     ack(cb, { ok: true });
   });
 
-  socket.on('host:end', (_, cb) => {
+  on('host:end', (_, cb) => {
     const g = hostGame();
     if (g) g.end();
     ack(cb, { ok: true });
   });
 
-  socket.on('player:join', ({ pin, name, playerId } = {}, cb) => {
+  on('player:join', ({ pin, name, playerId }, cb) => {
     const g = games.get(pin);
     if (!g) return ack(cb, { ok: false, error: 'No game with that PIN.' });
-    ack(cb, g.join(socket, { name, playerId }));
+    ack(cb, g.join(socket, { name: typeof name === 'string' ? name : '', playerId }));
   });
 
-  socket.on('player:answer', (data, cb) => {
+  on('player:answer', (data, cb) => {
     const ref = socket.data.player;
     const g = ref && games.get(ref.pin);
     if (!g) return ack(cb, { ok: false, error: 'Not in a game' });
-    ack(cb, g.answer(ref.id, data || {}));
+    ack(cb, g.answer(ref.id, data));
   });
 
-  socket.on('player:vote', (data, cb) => {
+  on('player:vote', (data, cb) => {
     const ref = socket.data.player;
     const g = ref && games.get(ref.pin);
     if (!g) return ack(cb, { ok: false, error: 'Not in a game' });
-    ack(cb, g.vote(ref.id, data && data.entry));
+    ack(cb, g.vote(ref.id, data.entry));
   });
 
   socket.on('disconnect', () => {
